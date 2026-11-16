@@ -1,7 +1,7 @@
-/docs/ggbeeswarm-examples.html
-/docs/ggbeeswarm-examples.knit.md
-/docs/ggbeeswarm-examples.log
-/docs/ggbeeswarm-examples.tex
-/docs/ggbeeswarm-examples_files/
+/docs/*.html
+/docs/*.knit.md
+/docs/*.log
+/docs/*.tex
+/docs/*_files/
 /.quarto/
 **/*.quarto_ipynb

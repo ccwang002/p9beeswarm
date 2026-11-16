@@ -1,0 +1,879 @@
+---
+title: "Beeswarm implementation comparison"
+subtitle: "Plotnine, p9beeswarm, and R ggbeeswarm"
+format:
+  html:
+    embed-resources: true
+    page-layout: full
+    toc: true
+    toc-depth: 2
+    code-fold: true
+  pdf:
+    pdf-engine: xelatex
+    fig-pos: H
+    include-in-header:
+      text: |
+        \usepackage{float}
+        \floatplacement{figure}{H}
+    geometry:
+      - landscape
+      - margin=0.7in
+    toc: true
+    toc-depth: 2
+    execute:
+      echo: false
+execute:
+  echo: true
+  warning: false
+  message: false
+  fig-width: 5
+  fig-height: 4
+  dpi: 140
+---
+
+This report compares plotnine `0.16.0a15`, the local p9beeswarm `0.3.0`,
+and R ggbeeswarm `0.7.3`. All plots are built using the actual libraries.
+The primary dataset is **Palmer penguins**: 342 observations with nonmissing
+bill lengths, grouped by species. A second example uses highway fuel economy
+from the classic `mpg` dataset. A third uses a de-identified, stratified sample
+of reported patient ages from a Kaggle GLP-1 adverse-event dataset.
+
+Plotnine's `geom_beeswarm()` is closest to p9beeswarm's and R ggbeeswarm's
+`geom_quasirandom()`, not their packed `geom_beeswarm()` methods. The report
+compares the latter separately.
+
+::: {.callout-note}
+## Reading the comparisons
+
+The three panels use the same observations, group order, colors, and axis
+limits. Categories are placed at x positions 1, 2, and 3 with explicit groups
+to fix the horizontal scale across implementations. Point sizes are chosen
+for readability, not as a claim of identical rendering across graphics
+engines. The Quarto source contains the plot calls.
+:::
+
+```{r}
+#| include: false
+
+library(ggplot2)
+library(ggbeeswarm)
+library(reticulate)
+
+repo_root <- normalizePath(file.path(dirname(knitr::current_input(dir = TRUE)), ".."))
+if (!nzchar(Sys.getenv("RETICULATE_PYTHON"))) {
+  Sys.setenv(RETICULATE_PYTHON = file.path(repo_root, ".venv", "bin", "python"))
+}
+```
+
+```{python}
+#| include: false
+
+import os
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import plotnine as p9
+from plotnine.data import mpg, penguins
+from p9beeswarm import geom_beeswarm as local_beeswarm
+from p9beeswarm import geom_quasirandom as local_quasirandom
+
+if p9.__version__ != "0.16.0a15":
+    raise RuntimeError(f"This report requires plotnine 0.16.0a15, not {p9.__version__}")
+
+penguin_groups = ["Adelie", "Chinstrap", "Gentoo"]
+penguin_colors = {"Adelie": "#6854c6", "Chinstrap": "#0b8c8d", "Gentoo": "#e09a32"}
+penguin_data = penguins[["species", "bill_length_mm"]].dropna().copy()
+penguin_data["category"] = pd.Categorical(penguin_data["species"], categories=penguin_groups, ordered=True)
+penguin_data["x_position"] = penguin_data["category"].cat.codes + 1
+penguin_data["value"] = penguin_data["bill_length_mm"]
+penguin_data["row_id"] = np.arange(len(penguin_data))
+
+mpg_groups = ["compact", "midsize", "suv"]
+mpg_colors = {"compact": "#6854c6", "midsize": "#0b8c8d", "suv": "#e09a32"}
+mpg_data = mpg.loc[mpg["class"].isin(mpg_groups), ["class", "hwy"]].copy()
+mpg_data["category"] = pd.Categorical(mpg_data["class"], categories=mpg_groups, ordered=True)
+mpg_data["x_position"] = mpg_data["category"].cat.codes + 1
+mpg_data["value"] = mpg_data["hwy"]
+mpg_data["row_id"] = np.arange(len(mpg_data))
+
+glp1_groups = ["Liraglutide", "Semaglutide", "Tirzepatide"]
+glp1_colors = {"Liraglutide": "#6854c6", "Semaglutide": "#0b8c8d", "Tirzepatide": "#e09a32"}
+glp1_directory = Path(os.environ.get("P9BEESWARM_GLP1_DIR", "/tmp/p9beeswarm-glp1-v1"))
+glp1_events = pd.read_csv(
+    glp1_directory / "adverse_events.csv",
+    usecols=["safetyreportid", "generic_name", "patient_age", "patient_age_unit"],
+)
+glp1_drugs = [name.lower() for name in glp1_groups]
+glp1_eligible = glp1_events[
+    glp1_events.generic_name.isin(glp1_drugs)
+    & glp1_events.patient_age_unit.eq("Year")
+    & glp1_events.patient_age.between(18, 100)
+].drop_duplicates(["generic_name", "safetyreportid"])
+glp1_data = pd.concat(
+    [glp1_eligible[glp1_eligible.generic_name.eq(drug)].sample(n=120, random_state=2026) for drug in glp1_drugs],
+    ignore_index=True,
+).rename(columns={"patient_age": "age_years"})[["generic_name", "age_years"]]
+glp1_data["category"] = pd.Categorical(glp1_data["generic_name"].str.capitalize(), categories=glp1_groups, ordered=True)
+glp1_data["x_position"] = glp1_data["category"].cat.codes + 1
+glp1_data["value"] = glp1_data["age_years"]
+glp1_data["row_id"] = np.arange(len(glp1_data))
+if len(glp1_data) != 360 or glp1_data["category"].isna().any():
+    raise ValueError("The GLP-1 sample must contain 360 reports from the three specified drugs")
+
+def python_plot(engine, method="quasirandom", *, matched=True, packed=False, dataset="penguins"):
+    datasets = {
+        "penguins": (penguin_data, penguin_groups, penguin_colors, "Bill length (mm)", (30, 62)),
+        "mpg": (mpg_data, mpg_groups, mpg_colors, "Highway fuel economy (mpg)", (10, 50)),
+        "glp1": (glp1_data, glp1_groups, glp1_colors, "Reported age (years)", (15, 105)),
+    }
+    data, groups, colors, y_label, y_limits = datasets[dataset]
+    common = {"random_state": 42, "size": 1.9, "alpha": 0.8, "stroke": 0.15}
+    if engine == "plotnine":
+        options = {"maxwidth": 0.8, "adjust": 0.5, "scale": "width"} if matched else {}
+        geom = p9.geom_beeswarm(spread=method, **options, **common)
+    elif packed:
+        geom = local_beeswarm(method=method, **common)
+    else:
+        options = {"width": 0.4, "bandwidth": 0.5} if matched else {}
+        geom = local_quasirandom(method=method, **options, **common)
+    return (
+        p9.ggplot(data, p9.aes("x_position", "value", color="category", group="category", label="row_id"))
+        + geom
+        + p9.scale_color_manual(values=colors, limits=groups)
+        + p9.scale_x_continuous(limits=(0.5, 3.5), breaks=(1, 2, 3), labels=groups, expand=(0, 0))
+        + p9.coord_cartesian(xlim=(0.5, 3.5), ylim=y_limits, expand=False)
+        + p9.labs(x="", y=y_label)
+        + p9.theme_minimal(base_size=10)
+        + p9.theme(
+            figure_size=(5, 4),
+            legend_position="none",
+            panel_background=p9.element_rect(fill="#f7f9fc", color="none"),
+            panel_grid_major_x=p9.element_blank(),
+            panel_grid_major_y=p9.element_line(color="#e3e9f1", size=0.45),
+            panel_grid_minor=p9.element_blank(),
+            axis_title_x=p9.element_blank(),
+            axis_text=p9.element_text(color="#526078", size=9),
+            axis_title_y=p9.element_text(color="#526078", size=9),
+        )
+    )
+
+def python_positions(engine, method, packed=False, dataset="penguins"):
+    plot = python_plot(engine, method, packed=packed, dataset=dataset)
+    layer = plot.build().layers[0].data
+    return layer[["label", "x", "y"]].copy()
+```
+
+```{r}
+#| include: false
+
+penguin_data_r <- py$penguin_data
+mpg_data_r <- py$mpg_data
+glp1_data_r <- py$glp1_data
+penguin_groups_r <- c("Adelie", "Chinstrap", "Gentoo")
+penguin_colors_r <- c(Adelie = "#6854c6", Chinstrap = "#0b8c8d", Gentoo = "#e09a32")
+mpg_groups_r <- c("compact", "midsize", "suv")
+mpg_colors_r <- c(compact = "#6854c6", midsize = "#0b8c8d", suv = "#e09a32")
+glp1_groups_r <- c("Liraglutide", "Semaglutide", "Tirzepatide")
+glp1_colors_r <- c(Liraglutide = "#6854c6", Semaglutide = "#0b8c8d", Tirzepatide = "#e09a32")
+
+r_plot <- function(method = "quasirandom", matched = TRUE, packed = FALSE, dataset = "penguins") {
+  set.seed(42)
+  if (dataset == "penguins") {
+    data <- penguin_data_r
+    groups <- penguin_groups_r
+    colors <- penguin_colors_r
+    y_label <- "Bill length (mm)"
+    y_limits <- c(30, 62)
+  } else if (dataset == "mpg") {
+    data <- mpg_data_r
+    groups <- mpg_groups_r
+    colors <- mpg_colors_r
+    y_label <- "Highway fuel economy (mpg)"
+    y_limits <- c(10, 50)
+  } else if (dataset == "glp1") {
+    data <- glp1_data_r
+    groups <- glp1_groups_r
+    colors <- glp1_colors_r
+    y_label <- "Reported age (years)"
+    y_limits <- c(15, 105)
+  } else {
+    stop("Unknown dataset")
+  }
+  if (packed) {
+    geom <- ggbeeswarm::geom_beeswarm(method = method, orientation = "x", size = 1.7, alpha = 0.8, stroke = 0.15)
+  } else if (matched) {
+    geom <- ggbeeswarm::geom_quasirandom(method = method, width = 0.4, bandwidth = 0.5, orientation = "x", size = 1.7, alpha = 0.8, stroke = 0.15)
+  } else {
+    geom <- ggbeeswarm::geom_quasirandom(method = method, orientation = "x", size = 1.7, alpha = 0.8, stroke = 0.15)
+  }
+  ggplot(data, aes(x_position, value, color = category, group = category, label = row_id)) +
+    geom +
+    scale_color_manual(values = colors, limits = groups) +
+    scale_x_continuous(limits = c(0.5, 3.5), breaks = 1:3, labels = groups, expand = c(0, 0)) +
+    coord_cartesian(xlim = c(0.5, 3.5), ylim = y_limits, expand = FALSE) +
+    labs(x = NULL, y = y_label) +
+    theme_minimal(base_size = 10) +
+    theme(
+      legend.position = "none",
+      panel.background = element_rect(fill = "#f7f9fc", color = NA),
+      panel.grid.major.x = element_blank(),
+      panel.grid.major.y = element_line(color = "#e3e9f1", linewidth = 0.45),
+      panel.grid.minor = element_blank(),
+      axis.text = element_text(color = "#526078", size = 9),
+      axis.title.y = element_text(color = "#526078", size = 9)
+    )
+}
+```
+
+## Defaults
+
+The default density-based method in all three panels is quasirandom. Each
+implementation uses its own default width and bandwidth; the only shared
+settings are the data, grouping, axes, seed, and visual styling.
+
+::: {layout-ncol=3}
+```{python}
+#| fig-cap: "Plotnine: geom_beeswarm()"
+#| fig-alt: "Plotnine default beeswarm for penguin bill lengths."
+python_plot("plotnine", matched=False).show()
+```
+```{python}
+#| fig-cap: "p9beeswarm: geom_quasirandom()"
+#| fig-alt: "p9beeswarm default quasirandom for penguin bill lengths."
+python_plot("local", matched=False).show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: geom_quasirandom()"
+#| fig-alt: "R ggbeeswarm default quasirandom for penguin bill lengths."
+print(r_plot(matched = FALSE))
+```
+:::
+
+## Shared spread patterns
+
+For these panels, plotnine uses `maxwidth=0.8`, `adjust=0.5`, and
+`scale="width"`; p9beeswarm and R ggbeeswarm use `width=0.4` and
+`bandwidth=0.5`. Plotnine's maxwidth is a *full* width; the other two widths
+are maximum offsets from the center. All random methods use seed `42`.
+
+Matching these settings helps isolate the placement strategies but does not
+make their density estimators or neighborhood boundaries identical.
+
+### Quasirandom
+
+All three assign density-scaled van der Corput positions by value rank.
+Plotnine uses a different sequence endpoint and tie ranking.
+
+::: {layout-ncol=3}
+```{python}
+#| fig-cap: "Plotnine: spread=quasirandom"
+#| fig-alt: "Plotnine quasirandom penguin bill-length distribution."
+python_plot("plotnine", "quasirandom").show()
+```
+```{python}
+#| fig-cap: "p9beeswarm: method=quasirandom"
+#| fig-alt: "p9beeswarm quasirandom penguin bill-length distribution."
+python_plot("local", "quasirandom").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=quasirandom"
+#| fig-alt: "R ggbeeswarm quasirandom penguin bill-length distribution."
+print(r_plot("quasirandom"))
+```
+:::
+
+### Smiley
+
+Values at neighborhood extremes alternate toward opposite edges. `maxout` is
+an alias for `smiley` in both p9beeswarm and R vipor.
+
+::: {layout-ncol=3}
+```{python}
+#| fig-cap: "Plotnine: spread=smiley"
+#| fig-alt: "Plotnine smiley penguin bill-length distribution."
+python_plot("plotnine", "smiley").show()
+```
+```{python}
+#| fig-cap: "p9beeswarm: method=smiley"
+#| fig-alt: "p9beeswarm smiley penguin bill-length distribution."
+python_plot("local", "smiley").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=smiley"
+#| fig-alt: "R ggbeeswarm smiley penguin bill-length distribution."
+print(r_plot("smiley"))
+```
+:::
+
+### Frowney
+
+This reverses the neighborhood ordering, placing extremes closer to the
+center. `minout` is an alias for `frowney` in p9beeswarm and R vipor.
+
+::: {layout-ncol=3}
+```{python}
+#| fig-cap: "Plotnine: spread=frowney"
+#| fig-alt: "Plotnine frowney penguin bill-length distribution."
+python_plot("plotnine", "frowney").show()
+```
+```{python}
+#| fig-cap: "p9beeswarm: method=frowney"
+#| fig-alt: "p9beeswarm frowney penguin bill-length distribution."
+python_plot("local", "frowney").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=frowney"
+#| fig-alt: "R ggbeeswarm frowney penguin bill-length distribution."
+print(r_plot("frowney"))
+```
+:::
+
+### Pseudorandom
+
+Each implementation draws uniform horizontal offsets scaled by density. The
+same numeric seed does not synchronize their different random-number
+generators, so matching individual positions is not expected.
+
+::: {layout-ncol=3}
+```{python}
+#| fig-cap: "Plotnine: spread=pseudorandom"
+#| fig-alt: "Plotnine pseudorandom penguin bill-length distribution."
+python_plot("plotnine", "pseudorandom").show()
+```
+```{python}
+#| fig-cap: "p9beeswarm: method=pseudorandom"
+#| fig-alt: "p9beeswarm pseudorandom penguin bill-length distribution."
+python_plot("local", "pseudorandom").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=pseudorandom"
+#| fig-alt: "R ggbeeswarm pseudorandom penguin bill-length distribution."
+print(r_plot("pseudorandom"))
+```
+:::
+
+## Methods without a plotnine spread equivalent
+
+Plotnine's new `spread` parameter does not implement Tukey textures or the
+packed/grid methods below. The empty first column makes that absence explicit;
+the other columns compare the Python and R implementations.
+
+### Tukey textures
+
+::: {layout-ncol=3}
+::: {.callout-note}
+## Plotnine
+
+No `spread="tukey"` option.
+:::
+```{python}
+#| fig-cap: "p9beeswarm: method=tukey"
+#| fig-alt: "p9beeswarm Tukey texture for penguins."
+python_plot("local", "tukey").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=tukey"
+#| fig-alt: "R ggbeeswarm Tukey texture for penguins."
+print(r_plot("tukey"))
+```
+:::
+
+::: {layout-ncol=3}
+::: {.callout-note}
+## Plotnine
+
+No `spread="tukeyDense"` option.
+:::
+```{python}
+#| fig-cap: "p9beeswarm: method=tukeyDense"
+#| fig-alt: "p9beeswarm dense Tukey texture for penguins."
+python_plot("local", "tukeyDense").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=tukeyDense"
+#| fig-alt: "R ggbeeswarm dense Tukey texture for penguins."
+print(r_plot("tukeyDense"))
+```
+:::
+
+### Packed and grid methods
+
+These use `geom_beeswarm()` in p9beeswarm and R, rather than
+`geom_quasirandom()`. In R ggbeeswarm, `center`, `square`, and `hex` discretize
+the data axis by default; the local implementation leaves the original y
+values in place. R's `preserve.data.axis=TRUE` preserves those y values but
+does not necessarily make the x placements identical.
+
+::: {layout-ncol=3}
+::: {.callout-note}
+## Plotnine
+
+No packed `spread="swarm"` option.
+:::
+```{python}
+#| fig-cap: "p9beeswarm: method=swarm"
+#| fig-alt: "p9beeswarm packed swarm for penguins."
+python_plot("local", "swarm", packed=True).show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=swarm"
+#| fig-alt: "R ggbeeswarm packed swarm for penguins."
+print(r_plot("swarm", packed = TRUE))
+```
+:::
+
+::: {layout-ncol=3}
+::: {.callout-note}
+## Plotnine
+
+No `spread="compactswarm"` option.
+:::
+```{python}
+#| fig-cap: "p9beeswarm: method=compactswarm"
+#| fig-alt: "p9beeswarm compact swarm for penguins."
+python_plot("local", "compactswarm", packed=True).show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=compactswarm"
+#| fig-alt: "R ggbeeswarm compact swarm for penguins."
+print(r_plot("compactswarm", packed = TRUE))
+```
+:::
+
+::: {layout-ncol=3}
+::: {.callout-note}
+## Plotnine
+
+No `spread="center"` option.
+:::
+```{python}
+#| fig-cap: "p9beeswarm: method=center"
+#| fig-alt: "p9beeswarm centered-grid swarm for penguins."
+python_plot("local", "center", packed=True).show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=center"
+#| fig-alt: "R ggbeeswarm centered-grid swarm for penguins."
+print(r_plot("center", packed = TRUE))
+```
+:::
+
+::: {layout-ncol=3}
+::: {.callout-note}
+## Plotnine
+
+No `spread="square"` option.
+:::
+```{python}
+#| fig-cap: "p9beeswarm: method=square"
+#| fig-alt: "p9beeswarm square-grid swarm for penguins."
+python_plot("local", "square", packed=True).show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=square"
+#| fig-alt: "R ggbeeswarm square-grid swarm for penguins."
+print(r_plot("square", packed = TRUE))
+```
+:::
+
+::: {layout-ncol=3}
+::: {.callout-note}
+## Plotnine
+
+No `spread="hex"` option.
+:::
+```{python}
+#| fig-cap: "p9beeswarm: method=hex"
+#| fig-alt: "p9beeswarm hexagonal-grid swarm for penguins."
+python_plot("local", "hex", packed=True).show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=hex"
+#| fig-alt: "R ggbeeswarm hexagonal-grid swarm for penguins."
+print(r_plot("hex", packed = TRUE))
+```
+:::
+
+## A second dataset: integer observations
+
+Highway fuel economy in the `mpg` data is integer-valued. The panels show
+the same 150 compact, midsize, and SUV observations. In this plotnine alpha,
+varying all-integer y values are jittered even for a deterministic spread;
+the p9beeswarm and R quasirandom methods leave y unchanged.
+
+::: {layout-ncol=3}
+```{python}
+#| fig-cap: "Plotnine: integer values jittered"
+#| fig-alt: "Plotnine quasirandom highway fuel economy by vehicle class."
+python_plot("plotnine", "quasirandom", dataset="mpg").show()
+```
+```{python}
+#| fig-cap: "p9beeswarm: original integer values"
+#| fig-alt: "p9beeswarm quasirandom highway fuel economy by vehicle class."
+python_plot("local", "quasirandom", dataset="mpg").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: original integer values"
+#| fig-alt: "R ggbeeswarm quasirandom highway fuel economy by vehicle class."
+print(r_plot("quasirandom", dataset = "mpg"))
+```
+:::
+
+## Coordinate differences
+
+The table joins built positions by observation ID for the penguin dataset.
+Values are maximum absolute differences in category-axis units for x and
+millimeters for y. Tied measurements can exchange horizontal positions among
+observations without producing a visible difference. Random methods use the
+same numeric seed but different random streams.
+
+```{r}
+#| echo: false
+
+position_difference <- function(reference, candidate, expected_n = nrow(penguin_data_r)) {
+  paired <- merge(reference, candidate, by = "label", suffixes = c("_r", "_python"))
+  if (nrow(paired) != expected_n || anyDuplicated(paired$label)) {
+    stop("The implementations did not retain the same observations")
+  }
+  c(max(abs(paired$x_r - paired$x_python)), max(abs(paired$y_r - paired$y_python)))
+}
+
+format_difference <- function(value) {
+  if (is.na(value)) "—" else if (value < 1e-12) "< 1e-12" else sprintf("%.4f", value)
+}
+
+methods <- data.frame(
+  method = c("quasirandom", "smiley", "frowney", "pseudorandom", "tukey", "tukeyDense", "swarm", "compactswarm", "center", "square", "hex"),
+  packed = c(rep(FALSE, 6), rep(TRUE, 5)),
+  plotnine = c(rep(TRUE, 4), rep(FALSE, 7))
+)
+
+comparison <- lapply(seq_len(nrow(methods)), function(index) {
+  method <- methods$method[index]
+  packed <- methods$packed[index]
+  reference <- ggplot_build(r_plot(method, packed = packed))$data[[1]][, c("label", "x", "y")]
+  local <- position_difference(reference, py$python_positions("local", method, packed = packed))
+  upstream <- if (methods$plotnine[index]) {
+    position_difference(reference, py$python_positions("plotnine", method))[1]
+  } else {
+    NA_real_
+  }
+  data.frame(
+    Method = method,
+    `Plotnine vs R: max |Δx|` = format_difference(upstream),
+    `p9beeswarm vs R: max |Δx|` = format_difference(local[1]),
+    `p9beeswarm vs R: max |Δy|` = format_difference(local[2]),
+    check.names = FALSE
+  )
+})
+
+knitr::kable(do.call(rbind, comparison), align = c("l", "r", "r", "r"))
+```
+
+## GLP-1 dataset: reported ages
+
+The [GLP-1 Weight Loss Drugs Master Dataset 2017–2026](https://www.kaggle.com/datasets/devtayyabsajjad/glp-1-weight-loss-drugs-master-dataset-2017-2026)
+combines several sources. This example uses its FDA Adverse Event Reporting
+System (FAERS) file, **version 1**, published by Tayyab Sajjad. We retain
+reports with recorded ages in years from 18 through 100, deduplicate report
+IDs within each drug, and randomly sample **120 reports per drug** using
+seed `2026`. The local sample omits report identifiers and reaction details;
+its [provenance and sampling procedure](data/README.md) are documented. The
+downloaded source files stay in temporary storage; the sample is constructed
+in memory when the report is rendered.
+
+::: {.callout-important}
+## Interpretation
+
+These are reported ages in a deliberately balanced sample of adverse-event
+reports, **not** a representative sample of drug users. Reports can refer to
+the same patient or include multiple drugs, and a report does not establish
+that a drug caused an event. The plots illustrate placement methods, not
+relative drug safety or differences in patient populations.
+:::
+
+All sampled ages are integers. Plotnine `0.16.0a15` therefore jitters their
+vertical positions, including for deterministic spreads; p9beeswarm and R
+ggbeeswarm retain the recorded ages. As in the penguin comparisons, the
+nominal half-width is `0.4`, the bandwidth adjustment is `0.5`, and random
+methods use seed `42`.
+
+### GLP-1: quasirandom
+
+::: {layout-ncol=3}
+```{python}
+#| fig-cap: "Plotnine: spread=quasirandom"
+#| fig-alt: "Plotnine quasirandom reported ages by GLP-1 drug."
+python_plot("plotnine", "quasirandom", dataset="glp1").show()
+```
+```{python}
+#| fig-cap: "p9beeswarm: method=quasirandom"
+#| fig-alt: "p9beeswarm quasirandom reported ages by GLP-1 drug."
+python_plot("local", "quasirandom", dataset="glp1").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=quasirandom"
+#| fig-alt: "R ggbeeswarm quasirandom reported ages by GLP-1 drug."
+print(r_plot("quasirandom", dataset = "glp1"))
+```
+:::
+
+### GLP-1: smiley
+
+::: {layout-ncol=3}
+```{python}
+#| fig-cap: "Plotnine: spread=smiley"
+#| fig-alt: "Plotnine smiley reported ages by GLP-1 drug."
+python_plot("plotnine", "smiley", dataset="glp1").show()
+```
+```{python}
+#| fig-cap: "p9beeswarm: method=smiley"
+#| fig-alt: "p9beeswarm smiley reported ages by GLP-1 drug."
+python_plot("local", "smiley", dataset="glp1").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=smiley"
+#| fig-alt: "R ggbeeswarm smiley reported ages by GLP-1 drug."
+print(r_plot("smiley", dataset = "glp1"))
+```
+:::
+
+### GLP-1: frowney
+
+::: {layout-ncol=3}
+```{python}
+#| fig-cap: "Plotnine: spread=frowney"
+#| fig-alt: "Plotnine frowney reported ages by GLP-1 drug."
+python_plot("plotnine", "frowney", dataset="glp1").show()
+```
+```{python}
+#| fig-cap: "p9beeswarm: method=frowney"
+#| fig-alt: "p9beeswarm frowney reported ages by GLP-1 drug."
+python_plot("local", "frowney", dataset="glp1").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=frowney"
+#| fig-alt: "R ggbeeswarm frowney reported ages by GLP-1 drug."
+print(r_plot("frowney", dataset = "glp1"))
+```
+:::
+
+### GLP-1: pseudorandom
+
+::: {layout-ncol=3}
+```{python}
+#| fig-cap: "Plotnine: spread=pseudorandom"
+#| fig-alt: "Plotnine pseudorandom reported ages by GLP-1 drug."
+python_plot("plotnine", "pseudorandom", dataset="glp1").show()
+```
+```{python}
+#| fig-cap: "p9beeswarm: method=pseudorandom"
+#| fig-alt: "p9beeswarm pseudorandom reported ages by GLP-1 drug."
+python_plot("local", "pseudorandom", dataset="glp1").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=pseudorandom"
+#| fig-alt: "R ggbeeswarm pseudorandom reported ages by GLP-1 drug."
+print(r_plot("pseudorandom", dataset = "glp1"))
+```
+:::
+
+### GLP-1: Tukey and packed methods
+
+These methods are available in p9beeswarm and R ggbeeswarm, but not as
+plotnine `spread` options. The packed and grid panels use each library's
+`geom_beeswarm()` defaults; R's grid methods can change the y positions.
+
+::: {layout-ncol=3}
+::: {.callout-note}
+## Plotnine
+
+No `spread="tukey"` option.
+:::
+```{python}
+#| fig-cap: "p9beeswarm: method=tukey"
+#| fig-alt: "p9beeswarm Tukey texture of reported ages by GLP-1 drug."
+python_plot("local", "tukey", dataset="glp1").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=tukey"
+#| fig-alt: "R ggbeeswarm Tukey texture of reported ages by GLP-1 drug."
+print(r_plot("tukey", dataset = "glp1"))
+```
+:::
+
+::: {layout-ncol=3}
+::: {.callout-note}
+## Plotnine
+
+No `spread="tukeyDense"` option.
+:::
+```{python}
+#| fig-cap: "p9beeswarm: method=tukeyDense"
+#| fig-alt: "p9beeswarm dense Tukey texture of reported ages by GLP-1 drug."
+python_plot("local", "tukeyDense", dataset="glp1").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=tukeyDense"
+#| fig-alt: "R ggbeeswarm dense Tukey texture of reported ages by GLP-1 drug."
+print(r_plot("tukeyDense", dataset = "glp1"))
+```
+:::
+
+::: {layout-ncol=3}
+::: {.callout-note}
+## Plotnine
+
+No `spread="swarm"` option.
+:::
+```{python}
+#| fig-cap: "p9beeswarm: method=swarm"
+#| fig-alt: "p9beeswarm packed swarm of reported ages by GLP-1 drug."
+python_plot("local", "swarm", packed=True, dataset="glp1").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=swarm"
+#| fig-alt: "R ggbeeswarm packed swarm of reported ages by GLP-1 drug."
+print(r_plot("swarm", packed = TRUE, dataset = "glp1"))
+```
+:::
+
+::: {layout-ncol=3}
+::: {.callout-note}
+## Plotnine
+
+No `spread="compactswarm"` option.
+:::
+```{python}
+#| fig-cap: "p9beeswarm: method=compactswarm"
+#| fig-alt: "p9beeswarm compact swarm of reported ages by GLP-1 drug."
+python_plot("local", "compactswarm", packed=True, dataset="glp1").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=compactswarm"
+#| fig-alt: "R ggbeeswarm compact swarm of reported ages by GLP-1 drug."
+print(r_plot("compactswarm", packed = TRUE, dataset = "glp1"))
+```
+:::
+
+::: {layout-ncol=3}
+::: {.callout-note}
+## Plotnine
+
+No `spread="center"` option.
+:::
+```{python}
+#| fig-cap: "p9beeswarm: method=center"
+#| fig-alt: "p9beeswarm centered grid of reported ages by GLP-1 drug."
+python_plot("local", "center", packed=True, dataset="glp1").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=center"
+#| fig-alt: "R ggbeeswarm centered grid of reported ages by GLP-1 drug."
+print(r_plot("center", packed = TRUE, dataset = "glp1"))
+```
+:::
+
+::: {layout-ncol=3}
+::: {.callout-note}
+## Plotnine
+
+No `spread="square"` option.
+:::
+```{python}
+#| fig-cap: "p9beeswarm: method=square"
+#| fig-alt: "p9beeswarm square grid of reported ages by GLP-1 drug."
+python_plot("local", "square", packed=True, dataset="glp1").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=square"
+#| fig-alt: "R ggbeeswarm square grid of reported ages by GLP-1 drug."
+print(r_plot("square", packed = TRUE, dataset = "glp1"))
+```
+:::
+
+::: {layout-ncol=3}
+::: {.callout-note}
+## Plotnine
+
+No `spread="hex"` option.
+:::
+```{python}
+#| fig-cap: "p9beeswarm: method=hex"
+#| fig-alt: "p9beeswarm hexagonal grid of reported ages by GLP-1 drug."
+python_plot("local", "hex", packed=True, dataset="glp1").show()
+```
+```{r}
+#| fig-cap: "R ggbeeswarm: method=hex"
+#| fig-alt: "R ggbeeswarm hexagonal grid of reported ages by GLP-1 drug."
+print(r_plot("hex", packed = TRUE, dataset = "glp1"))
+```
+:::
+
+### GLP-1: coordinate differences
+
+Maximum absolute differences are computed on the same 360 report rows,
+matched by their local sample-row IDs. Horizontal values are in category-axis
+units and vertical values are in years. Differences between random methods
+are expected because the random streams differ.
+
+```{r}
+#| echo: false
+
+glp1_comparison <- lapply(seq_len(nrow(methods)), function(index) {
+  method <- methods$method[index]
+  packed <- methods$packed[index]
+  reference <- ggplot_build(r_plot(method, packed = packed, dataset = "glp1"))$data[[1]][, c("label", "x", "y")]
+  local <- position_difference(reference, py$python_positions("local", method, packed = packed, dataset = "glp1"), nrow(glp1_data_r))
+  upstream <- if (methods$plotnine[index]) {
+    position_difference(reference, py$python_positions("plotnine", method, dataset = "glp1"), nrow(glp1_data_r))
+  } else {
+    c(NA_real_, NA_real_)
+  }
+  data.frame(
+    Method = method,
+    `Plotnine vs R: max |Δx|` = format_difference(upstream[1]),
+    `Plotnine vs R: max |Δy|` = format_difference(upstream[2]),
+    `p9beeswarm vs R: max |Δx|` = format_difference(local[1]),
+    `p9beeswarm vs R: max |Δy|` = format_difference(local[2]),
+    check.names = FALSE
+  )
+})
+
+knitr::kable(do.call(rbind, glp1_comparison), align = c("l", "r", "r", "r", "r"))
+```
+
+{{< pagebreak >}}
+
+## Reproduce this report
+
+The Quarto source is `docs/plotnine-beeswarm-comparison.qmd`. Rendering
+requires Quarto, a LaTeX distribution for PDF output, R with `knitr`, `rmarkdown`, `reticulate`, `ggplot2`,
+`ggbeeswarm`, and their dependencies, plus a Python environment containing
+the local p9beeswarm and plotnine `0.16.0a15`. The GLP-1 data should be
+extracted into `/tmp/p9beeswarm-glp1-v1`, or its directory supplied in
+`P9BEESWARM_GLP1_DIR`. If the temporary files have been cleared, the public
+version-1 archive can be downloaded again without authentication:
+
+```sh
+mkdir -p /tmp/p9beeswarm-glp1-v1
+base='https://www.kaggle.com/api/v1/datasets/download'
+dataset='devtayyabsajjad/glp-1-weight-loss-drugs-master-dataset-2017-2026'
+curl -fL "$base/$dataset?datasetVersionNumber=1" \
+  -o /tmp/p9beeswarm-glp1-v1.zip
+unzip /tmp/p9beeswarm-glp1-v1.zip -d /tmp/p9beeswarm-glp1-v1
+```
+
+For example, render from the repository root:
+
+```sh
+uv venv --python 3.13 /tmp/p9beeswarm-comparison-env
+uv pip install --python /tmp/p9beeswarm-comparison-env/bin/python \
+  -e . 'plotnine==0.16.0a15'
+RETICULATE_PYTHON=/tmp/p9beeswarm-comparison-env/bin/python \
+  quarto render docs/plotnine-beeswarm-comparison.qmd
+```
+
+The HTML embeds its figures for offline viewing. Plotnine's implementation is
+an alpha release and may change before the final release.
