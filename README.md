@@ -83,26 +83,28 @@ uv run python docs/update_readme_figure.py
 
 ## Implementations and plot reproducibility
 
-The table below compares the Python methods with their upstream R implementations.
+The table compares the Python methods with their upstream R implementations.
 
-While this package tries to match R's behavior, some plotting functions or specific parameter settings are inherently random and rely on R's or Python's random number generation.
-Thus, the Python and R plots cannot always be identical.
+- ✅: The Python and R point locations match for the documented method/settings.
+- ⚠️: The Python and R point locations need not match, though each can be reproduced within its own implementation using its own seed (via `random_state` parameters).
+- ✅ / ⚠️*: Beeswarm point locations match for deterministic settings; random priority or random corral settings use each language's separate RNG and may differ.
 
-- ✅: The Python and R plots are identical (and 100% reproducible).
-- ⚠️: The plots are not identical, but each implementation's plots are reproducible when given a fixed `random_state` seed.
-- ✅ / ⚠️: The plots are identical only for some parameter settings.
-
-For example, `geom_quasirandom(method="quasirandom")` uses the deterministic van der Corput sequence, so the R and Python implementations produce identical plots.
-
-| Python method | Upstream R implementation | Identical? |
+| Python method and settings | Upstream R implementation | Deterministic? |
 | --- | --- | :---: |
 | `geom_quasirandom(method="quasirandom")` | `ggbeeswarm::geom_quasirandom` → `vipor::offsetX` / `vipor::offsetSingleGroup` | ✅ |
 | `geom_quasirandom(method="maxout\|minout\|smiley\|frowney")` | `ggbeeswarm::geom_quasirandom` → `vipor::offsetX` / `vipor::offsetSingleGroup` | ✅ |
 | `geom_quasirandom(method="pseudorandom")` | `ggbeeswarm::geom_quasirandom` → `vipor::offsetX` / `vipor::offsetSingleGroup` | ⚠️ |
 | `geom_quasirandom(method="tukey\|tukeyDense")` | `ggbeeswarm::geom_quasirandom` → `vipor::offsetX` / `vipor::tukeyTexture` | ⚠️ |
-| `geom_beeswarm(method="swarm")` | `ggbeeswarm::geom_beeswarm` → `beeswarm::swarmx` | ✅ / ⚠️* |
-| `geom_beeswarm(method="compactswarm")` | `ggbeeswarm::geom_beeswarm` → `beeswarm::swarmx(compact=TRUE)` | ✅ / ⚠️* |
+| `geom_beeswarm(method="swarm\|compactswarm")` | `ggbeeswarm::geom_beeswarm` → `beeswarm::swarmx` | ✅ / ⚠️* |
 | `geom_beeswarm(method="center\|square\|hex")` | `ggbeeswarm::geom_beeswarm` internal grid placement (`center`, `square`, or `hex`) | ✅ / ⚠️* |
+
+Notes :
+- For `swarm` and `compactswarm` methods:
+    - Deterministic with `priority="ascending"`, `"descending"`, `"density"`, or `"none"` and `corral="none"`, `"gutter"`, `"wrap"`, or `"omit"`.
+    - Random with `priority="random"` and/or `corral="random"`.
+- For `center`, `square`, and `hex` methods:
+    - Deterministic except when `corral="random"` randomizes points outside the corral.
+    - `priority` does not affect these grid methods.
 
 
 
