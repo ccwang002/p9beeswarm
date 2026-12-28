@@ -105,6 +105,7 @@ Notes :
 - For `center`, `square`, and `hex` methods:
     - Deterministic except when `corral="random"` randomizes points outside the corral.
     - `priority` does not affect these grid methods.
+    - The data axis is discretized to grid row centers by default, as in ggbeeswarm. Set `preserve_data_axis=True` to retain the original data values without changing row assignments.
 
 ### Coordinate differences on the penguin dataset
 
@@ -122,9 +123,9 @@ Methods with `—` are not implemented in plotnine.
 | `tukeyDense` | — | — | 0.6519 | < 1e-12 |
 | `swarm` | — | — | < 1e-12 | < 1e-12 |
 | `compactswarm` | — | — | < 1e-12 | < 1e-12 |
-| `center` | — | — | 0.0450 | 0.1375 |
-| `square` | — | — | 0.0600 | 0.1375 |
-| `hex` | — | — | 0.0900 | 0.1190 |
+| `center` | — | — | < 1e-12 | < 1e-12 |
+| `square` | — | — | < 1e-12 | < 1e-12 |
+| `hex` | — | — | < 1e-12 | < 1e-12 |
 
 More examples are available in [docs/plotnine-beeswarm-comparison.pdf].
 
@@ -175,12 +176,12 @@ Rscript -e 'renv::snapshot(prompt = FALSE)'
 
 Review the resulting `renv.lock` diff, run the upstream comparison tests, and commit the updated lockfile along with any dependency changes.
 
-### Linting and type checking
+### Linting, formatting, and type checking
 
-Lint with [Ruff][ruff]:
+Lint and format with [Ruff][ruff]:
 
 ```sh
-uv run ruff check .
+uv run ruff format --check .
 ```
 
 Type-check using [mypy][mypy]:

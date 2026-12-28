@@ -446,10 +446,10 @@ print(r_plot("tukeyDense"))
 ### Packed and grid methods
 
 These use `geom_beeswarm()` in p9beeswarm and R, rather than
-`geom_quasirandom()`. In R ggbeeswarm, `center`, `square`, and `hex` discretize
-the data axis by default; the local implementation leaves the original y
-values in place. R's `preserve.data.axis=TRUE` preserves those y values but
-does not necessarily make the x placements identical.
+`geom_quasirandom()`. Both implementations discretize the data axis by
+default for `center`, `square`, and `hex`. Use `preserve_data_axis=True` in
+p9beeswarm or `preserve.data.axis=TRUE` in R to retain the original values;
+this does not change the grid assignment or horizontal offsets.
 
 ::: {layout-ncol=3}
 ::: {.callout-note}
@@ -625,7 +625,8 @@ relative drug safety or differences in patient populations.
 
 All sampled ages are integers. Plotnine `0.16.0a15` therefore jitters their
 vertical positions, including for deterministic spreads; p9beeswarm and R
-ggbeeswarm retain the recorded ages. As in the penguin comparisons, the
+ggbeeswarm retain the recorded ages except for the default grid methods.
+As in the penguin comparisons, the
 nominal half-width is `0.4`, the bandwidth adjustment is `0.5`, and random
 methods use seed `42`.
 
@@ -713,7 +714,7 @@ print(r_plot("pseudorandom", dataset = "glp1"))
 
 These methods are available in p9beeswarm and R ggbeeswarm, but not as
 plotnine `spread` options. The packed and grid panels use each library's
-`geom_beeswarm()` defaults; R's grid methods can change the y positions.
+`geom_beeswarm()` defaults; both implementations' grid methods can change the y positions.
 
 ::: {layout-ncol=3}
 ::: {.callout-note}

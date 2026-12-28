@@ -267,26 +267,10 @@ print(ggplot(mpg, aes(class, hwy)) + geom_beeswarm(size = .5))
 ```{r R: horizontal geom_beeswarm}
 #| fig-cap: "R: horizontal geom_beeswarm"
 
-print(ggplot(mpg, aes(hwy, class)) + geom_beeswarm(size = .5, orientation='x'))
+print(ggplot(mpg, aes(hwy, class)) + geom_beeswarm(size = .5, orientation='y'))
 ```
 :::
 
-::: {layout-ncol=2}
-```{python Python: expanded horizontal geom_beeswarm}
-#| fig-cap: "Python: expanded horizontal geom_beeswarm"
-
-(p9.ggplot(mpg, p9.aes("hwy", "class")) +
-    geom_beeswarm(size=0.5, orientation="x") +
-    p9.scale_y_discrete(expand=(0, 0.5))).show()
-```
-```{r R: expanded horizontal geom_beeswarm}
-#| fig-cap: "R: expanded horizontal geom_beeswarm"
-
-print(ggplot(mpg, aes(hwy, class)) +
-    geom_beeswarm(size = .5, orientation='x') +
-    scale_y_discrete(expand = expansion(add = c(0, 0.5))))
-```
-:::
 
 ::: {layout-ncol=2}
 ```{python Python: large-point geom_beeswarm}
@@ -351,6 +335,79 @@ print(ggplot(alternative, aes(x, y)) +
     ggtitle("compactswarm"))
 ```
 :::
+
+### Grid methods
+
+The `center` (also spelled `centre`), `square`, and `hex` methods place
+points in grid rows. Both implementations discretize the data axis to the
+row centers by default. Set `preserve_data_axis=True` in Python or
+`preserve.data.axis=TRUE` in R to keep the original values; row assignments
+and horizontal positions remain the same. `priority` does not affect grid
+placement.
+
+::: {layout-ncol=2}
+```{python Python: center grid}
+#| fig-cap: "Python: center grid"
+
+(p9.ggplot(alternative, p9.aes("x", "y")) +
+    geom_beeswarm(cex=2.5, method="center") + p9.ggtitle("center")).show()
+```
+```{r R: center grid}
+#| fig-cap: "R: center grid"
+
+print(ggplot(alternative, aes(x, y)) +
+    geom_beeswarm(cex = 2.5, method = "center") + ggtitle("center"))
+```
+:::
+
+::: {layout-ncol=2}
+```{python Python: square grid}
+#| fig-cap: "Python: square grid"
+
+(p9.ggplot(alternative, p9.aes("x", "y")) +
+    geom_beeswarm(cex=2.5, method="square") + p9.ggtitle("square")).show()
+```
+```{r R: square grid}
+#| fig-cap: "R: square grid"
+
+print(ggplot(alternative, aes(x, y)) +
+    geom_beeswarm(cex = 2.5, method = "square") + ggtitle("square"))
+```
+:::
+
+::: {layout-ncol=2}
+```{python Python: hex grid}
+#| fig-cap: "Python: hex grid"
+
+(p9.ggplot(alternative, p9.aes("x", "y")) +
+    geom_beeswarm(cex=2.5, method="hex") + p9.ggtitle("hex")).show()
+```
+```{r R: hex grid}
+#| fig-cap: "R: hex grid"
+
+print(ggplot(alternative, aes(x, y)) +
+    geom_beeswarm(cex = 2.5, method = "hex") + ggtitle("hex"))
+```
+:::
+
+::: {layout-ncol=2}
+```{python Python: hex preserving values}
+#| fig-cap: "Python: hex grid preserving the data axis"
+
+(p9.ggplot(alternative, p9.aes("x", "y")) +
+    geom_beeswarm(cex=2.5, method="hex", preserve_data_axis=True) +
+    p9.ggtitle("hex: original values")).show()
+```
+```{r R: hex preserving values}
+#| fig-cap: "R: hex grid preserving the data axis"
+
+print(ggplot(alternative, aes(x, y)) +
+    geom_beeswarm(cex = 2.5, method = "hex", preserve.data.axis = TRUE) +
+    ggtitle("hex: original values"))
+```
+:::
+
+### Priority
 
 ::: {layout-ncol=2}
 ```{python Python: ascending priority}

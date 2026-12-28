@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added `preserve_data_axis` to `geom_beeswarm` and `position_beeswarm` to retain original data-axis values for grid methods.
+
+### Fixed
+
+- Matched `center`, `square`, and `hex` grid placement to R ggbeeswarm, including shared row boundaries and default data-axis discretization.
 
 
 ## [0.3.0] - 2026-09-20
