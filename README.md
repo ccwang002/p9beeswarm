@@ -184,6 +184,9 @@ Lint and format with [Ruff][ruff]:
 uv run ruff format --check .
 ```
 
+Format Python files and Python examples in docstrings with `uv run ruff format`.
+Use `uv run ruff format --check` to check formatting without modifying files.
+
 Type-check using [mypy][mypy]:
 
 ```sh

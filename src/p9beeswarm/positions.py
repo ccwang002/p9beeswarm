@@ -201,9 +201,7 @@ def _position_swarm(
         # categorical spacing, is the scale of quasirandom offsets.
         width = 0.4 * _resolution(result[swarm_axis].to_numpy(dtype=float))
     if algorithm == "beeswarm":
-        x_size, y_size = _beeswarm_sizes(
-            result, params, swarm_axis, value_axis, scales
-        )
+        x_size, y_size = _beeswarm_sizes(result, params, swarm_axis, value_axis, scales)
     rng = _random_generator(params.get("random_state"))
     for _, group in result.groupby(grouping, sort=False, observed=True, dropna=False):
         indices = group.index
@@ -274,7 +272,58 @@ class _SwarmPosition(position):
 
 
 class position_beeswarm(_SwarmPosition):
-    """Pack points into a beeswarm around their discrete position."""
+    """Pack points along a grouping axis to reduce overlap.
+
+    Points retain their values on the other axis, including with grid methods.
+    Collision spacing is estimated from panel scale ranges rather than the
+    rendered point size. Use this position with any compatible plotnine geom.
+
+    Args:
+        width: Collision diameter along the grouping axis in data units, before
+            scaling by ``cex``. If ``None``, use one hundredth of the panel's
+            grouping-axis scale range. This is not a maximum swarm width.
+        cex: Positive multiplier for collision spacing. Increase it for more
+            separation; it does not change the rendered point size.
+        method: Placement algorithm. ``"swarm"`` places points in priority
+            order; ``"compactswarm"`` greedily chooses the point that can be
+            placed closest to the group center. ``"square"``, ``"hex"``, and
+            ``"center"`` (or ``"centre"``) assign offsets using bins on the
+            value axis and a square, hexagonal, or centered grid, respectively.
+        priority: Placement order for swarm methods: ``"ascending"``,
+            ``"descending"``, ``"density"`` (densest first), ``"random"``, or
+            ``"none"`` (input order). For ``"compactswarm"``, it breaks ties.
+            Grid methods ignore this argument.
+        dodge_width: Total width over which aesthetic groups are placed
+            side by side at each grouping-axis value. ``None`` disables dodging;
+            dodging also requires multiple groups and a repeated group value.
+        group_on_x: Choose the grouping axis when ``orientation`` is ``None``:
+            ``True`` for x, ``False`` for y. If both are ``None``, the axis
+            with fewer distinct values is chosen, with ties going to x.
+        orientation: Grouping axis, ``"x"`` or ``"y"``. Overrides
+            ``group_on_x`` when specified.
+        side: Direction of offsets: ``0`` for both sides, ``1`` for right or
+            up, and ``-1`` for left or down.
+        corral: Treatment of offsets outside the corral: ``"none"`` leaves them
+            unchanged, ``"gutter"`` clips them to the boundary, ``"wrap"`` wraps
+            them, ``"random"`` replaces them with random offsets inside the
+            corral, and ``"omit"`` sets them to missing.
+        corral_width: Total width of the corral in grouping-axis data units.
+            Must be positive when ``corral`` is not ``"none"``.
+        random_state: Seed or NumPy ``Generator`` for random priority or corral
+            placement. ``None`` creates an unseeded generator.
+
+    Example:
+        ```python
+        import pandas as pd
+        from plotnine import aes, geom_point, ggplot
+        from p9beeswarm import position_beeswarm
+
+        data = pd.DataFrame({"category": ["a", "a", "b"], "value": [1, 1, 2]})
+        ggplot(data, aes("category", "value")) + geom_point(
+            position=position_beeswarm(cex=1.5, orientation="x")
+        )
+        ```
+    """
 
     algorithm: ClassVar[str] = "beeswarm"
 
@@ -293,6 +342,7 @@ class position_beeswarm(_SwarmPosition):
         random_state: Any = None,
         preserve_data_axis: bool = False,
     ):
+        """Initialize the position; see the class docstring for options."""
         self.params = {
             "width": width,
             "cex": cex,
@@ -310,7 +360,54 @@ class position_beeswarm(_SwarmPosition):
 
 
 class position_quasirandom(_SwarmPosition):
-    """Distribute points using vipor's quasi-random offsets."""
+    """Spread points along a grouping axis using vipor-style offsets.
+
+    Most methods scale offsets by the estimated density of the values, giving
+    a violin-like distribution while retaining each point's value on the
+    other axis. This position can be used with any compatible plotnine geom.
+
+    Args:
+        width: Multiplier for the offsets in grouping-axis data units. If
+            ``None``, use 0.4 times the smallest spacing between grouping-axis
+            positions after dodging, or 0.4 if there is only one position.
+        varwidth: If ``True``, multiply each group's offsets by the square root
+            of its size relative to ``max_length``. Defaults to ``False``.
+        bandwidth: Positive adjustment factor for the density bandwidth.
+            Smaller values give a closer fit to the data; defaults to 0.5.
+        nbins: Positive number of density grid points. If ``None``, use 1024
+            for ``"quasirandom"`` and ``"pseudorandom"``, otherwise use the
+            larger of 2 and the group size divided by 5, rounded up.
+        method: Offset method: ``"quasirandom"`` uses a low-discrepancy
+            sequence; ``"pseudorandom"`` uses random offsets; ``"maxout"``
+            (alias ``"smiley"``) and ``"minout"`` (alias ``"frowney"``)
+            arrange values within density bins; ``"tukey"`` and
+            ``"tukeyDense"`` use Tukey texture. The default is ``"quasirandom"``.
+        dodge_width: Total width over which aesthetic groups are placed
+            side by side at each grouping-axis value. ``None`` disables dodging;
+            dodging also requires multiple groups and a repeated group value.
+        group_on_x: Choose the grouping axis when ``orientation`` is ``None``:
+            ``True`` for x, ``False`` for y. If both are ``None``, the axis
+            with fewer distinct values is chosen, with ties going to x.
+        orientation: Grouping axis, ``"x"`` or ``"y"``. Overrides
+            ``group_on_x`` when specified.
+        max_length: Reference group size for ``varwidth``. If ``None``, use
+            the largest count at a grouping-axis value before dodging. Ignored
+            when ``varwidth`` is ``False``.
+        random_state: Seed or NumPy ``Generator`` for random methods.
+            ``None`` creates an unseeded generator.
+
+    Example:
+        ```python
+        import pandas as pd
+        from plotnine import aes, geom_point, ggplot
+        from p9beeswarm import position_quasirandom
+
+        data = pd.DataFrame({"category": ["a", "a", "b"], "value": [1, 1, 2]})
+        ggplot(data, aes("category", "value")) + geom_point(
+            position=position_quasirandom(width=0.3, orientation="x")
+        )
+        ```
+    """
 
     algorithm: ClassVar[str] = "quasirandom"
 
@@ -327,6 +424,7 @@ class position_quasirandom(_SwarmPosition):
         max_length: float | None = None,
         random_state: Any = None,
     ):
+        """Initialize the position; see the class docstring for options."""
         self.params = {
             "width": width,
             "varwidth": varwidth,

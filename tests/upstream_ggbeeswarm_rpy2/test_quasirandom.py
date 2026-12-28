@@ -14,6 +14,7 @@ from beeswarm import quasirandom
 
 @pytest.fixture(scope="module")
 def r_vipor() -> tuple[Any, Any]:
+    """Load R vipor and robjects, or skip if unavailable."""
     try:
         from rpy2 import robjects  # type: ignore[import-not-found, import-untyped]
         from rpy2.robjects import (  # type: ignore[import-not-found, import-untyped]
@@ -67,6 +68,7 @@ def _assert_matches_vipor(
 def test_readme_quasirandom_default_and_categorical_y(
     r_vipor: tuple[Any, Any],
 ) -> None:
+    """Compare default MPG group offsets with vipor."""
     for _, group in mpg.groupby("class", observed=True):
         _assert_matches_vipor(r_vipor, group["hwy"])
 
@@ -75,6 +77,7 @@ def test_readme_quasirandom_default_and_categorical_y(
 def test_readme_quasirandom_deterministic_methods(
     r_vipor: tuple[Any, Any], method: str
 ) -> None:
+    """Compare smiley and frowney Iris offsets with vipor."""
     from sklearn.datasets import load_iris
 
     dataset: Any = load_iris()
@@ -83,6 +86,7 @@ def test_readme_quasirandom_deterministic_methods(
 
 
 def test_readme_quasirandom_varwidth(r_vipor: tuple[Any, Any]) -> None:
+    """Compare variable-width MPG group offsets with vipor."""
     class_sizes = mpg.groupby("class", observed=True).size()
     max_length = float(class_sizes.max())
     for _, group in mpg.groupby("class", observed=True):
@@ -93,6 +97,7 @@ def test_readme_quasirandom_varwidth(r_vipor: tuple[Any, Any]) -> None:
 
 @pytest.mark.parametrize("method", ["tukey", "tukeyDense", "pseudorandom"])
 def test_readme_quasirandom_stochastic_methods_produce_point_locations(method: str) -> None:
+    """Check stochastic Iris offsets are finite, bounded, and correctly sized."""
     from sklearn.datasets import load_iris
 
     dataset: Any = load_iris()
@@ -104,6 +109,7 @@ def test_readme_quasirandom_stochastic_methods_produce_point_locations(method: s
 
 
 def test_readme_quasirandom_dodge_groups() -> None:
+    """Check MPG dodge groups receive finite, correctly sized offsets."""
     sub_mpg = mpg[mpg["class"].isin(["midsize", "pickup", "suv"])]
     for _, group in sub_mpg.groupby(["class", "cyl"], observed=True):
         offsets = quasirandom(group["displ"], width=0.4, random_state=12345)

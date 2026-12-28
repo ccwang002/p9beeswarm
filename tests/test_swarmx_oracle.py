@@ -8,6 +8,7 @@ import pytest
 
 @pytest.fixture(scope="module")
 def r_beeswarm():
+    """Load R beeswarm and robjects, skipping when they are unavailable."""
     try:
         from rpy2 import robjects  # type: ignore[import-not-found, import-untyped]
         from rpy2.robjects import (  # type: ignore[import-not-found, import-untyped]
@@ -25,6 +26,7 @@ def r_beeswarm():
 
 
 def test_swarmx_matches_r_oracle(r_beeswarm):
+    """Compare compact ascending swarm offsets with R beeswarm."""
     r_package, robjects = r_beeswarm
     from beeswarm import swarmx
 

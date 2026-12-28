@@ -16,6 +16,7 @@ from p9beeswarm import geom_beeswarm
 
 @pytest.fixture(scope="module")
 def r_ggbeeswarm() -> Any:
+    """Load R ggbeeswarm dependencies and return robjects, or skip."""
     try:
         from rpy2 import robjects  # type: ignore[import-not-found, import-untyped]
         from rpy2.robjects import (  # type: ignore[import-not-found, import-untyped]
@@ -37,6 +38,7 @@ def r_ggbeeswarm() -> Any:
 def test_documented_iris_geom_beeswarm_coordinates_match_upstream(
     r_ggbeeswarm: Any,
 ) -> None:
+    """Compare built Iris plot coordinates with ggbeeswarm's output."""
     dataset: Any = load_iris()
     iris = pd.DataFrame(
         dataset.data,
