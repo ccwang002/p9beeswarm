@@ -106,6 +106,27 @@ Notes :
     - Deterministic except when `corral="random"` randomizes points outside the corral.
     - `priority` does not affect these grid methods.
 
+### Coordinate differences on the penguin dataset
+
+The table below summarizes the maximum absolute coordinate differences between `p9beeswarm`, plotnine's upstream `geom_beeswarm()`, and R `ggbeeswarm` for
+the Palmer penguins bill-length dataset (342 observations).
+Methods with `—` are not implemented in plotnine.
+
+| Method | p9beeswarm vs plotnine: max \|Δx\| | p9beeswarm vs plotnine: max \|Δy\| | p9beeswarm vs ggbeeswarm: max \|Δx\| | p9beeswarm vs ggbeeswarm: max \|Δy\| |
+| --- | ---: | ---: | ---: | ---: |
+| `quasirandom` | 0.6457 | < 1e-12 | < 1e-12 | < 1e-12 |
+| `smiley` | 0.7450 | < 1e-12 | < 1e-12 | < 1e-12 |
+| `frowney` | 0.7973 | < 1e-12 | < 1e-12 | < 1e-12 |
+| `pseudorandom` | 0.7428 | < 1e-12 | 0.6833 | < 1e-12 |
+| `tukey` | — | — | 0.7106 | < 1e-12 |
+| `tukeyDense` | — | — | 0.6519 | < 1e-12 |
+| `swarm` | — | — | < 1e-12 | < 1e-12 |
+| `compactswarm` | — | — | < 1e-12 | < 1e-12 |
+| `center` | — | — | 0.0450 | 0.1375 |
+| `square` | — | — | 0.0600 | 0.1375 |
+| `hex` | — | — | 0.0900 | 0.1190 |
+
+More examples are available in [docs/plotnine-beeswarm-comparison.pdf].
 
 
 ## License
