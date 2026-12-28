@@ -38,6 +38,7 @@ class geom_beeswarm(geom_point):
         corral: str = "none",
         corral_width: float = 0.9,
         random_state: Any = None,
+        preserve_data_axis: bool = False,
         **kwargs: Any,
     ):
         if _use_default_position(position):
@@ -53,6 +54,7 @@ class geom_beeswarm(geom_point):
                 corral=corral,
                 corral_width=corral_width,
                 random_state=random_state,
+                preserve_data_axis=preserve_data_axis,
             )
         super().__init__(
             mapping=mapping,

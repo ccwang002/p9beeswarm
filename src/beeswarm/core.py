@@ -337,6 +337,38 @@ def determine_pos(values: ArrayLike, method: str, side: int) -> FloatArray:
     return result
 
 
+def _grid_rows(
+    values: FloatArray,
+    *,
+    method: str,
+    y_size: float,
+    cex: float,
+    data_range: tuple[float, float] | None = None,
+) -> tuple[FloatArray, FloatArray]:
+    """Return upstream's right-closed grid row numbers and row midpoints."""
+    rows = np.full(values.size, np.nan, dtype=float)
+    midpoints = np.full(values.size, np.nan, dtype=float)
+    finite = np.flatnonzero(np.isfinite(values))
+    if finite.size == 0:
+        return rows, midpoints
+    if data_range is None:
+        minimum = float(np.min(values[finite]))
+        maximum = float(np.max(values[finite]))
+        span = maximum - minimum
+        data_range = (minimum - 0.01 * span, maximum + 0.01 * span)
+    step = y_size * cex * (np.sqrt(3) / 2 if method == "hex" else 1)
+    count = int(np.floor((data_range[1] + step - data_range[0]) / step + 1e-10))
+    breaks = data_range[0] + np.arange(max(count, 1) + 1) * step
+    indices = np.searchsorted(breaks, values[finite], side="left") - 1
+    indices[values[finite] == breaks[0]] = 0
+    valid = (indices >= 0) & (indices < len(breaks) - 1)
+    members = finite[valid]
+    indices = indices[valid]
+    rows[members] = indices + 1
+    midpoints[members] = (breaks[indices] + breaks[indices + 1]) / 2
+    return rows, midpoints
+
+
 def _grid_offsets(
     values: FloatArray,
     *,
@@ -345,25 +377,13 @@ def _grid_offsets(
     y_size: float,
     cex: float,
     side: int,
+    data_range: tuple[float, float] | None = None,
 ) -> FloatArray:
     """Implement ggbeeswarm's square, hex, and centre layouts."""
-    result = np.full(values.size, np.nan, dtype=float)
-    finite = np.flatnonzero(np.isfinite(values))
-    if finite.size == 0:
-        return result
-    width = y_size * cex
-    if method == "hex":
-        width *= np.sqrt(3) / 2
-    minimum = float(np.min(values[finite]))
-    maximum = float(np.max(values[finite]))
-    if maximum == minimum:
-        bins = np.zeros(finite.size, dtype=int)
-    else:
-        step = max(width, np.finfo(float).eps)
-        bins = np.floor((values[finite] - minimum) / step).astype(int)
-    offsets = determine_pos(bins + 1, method, side)
-    result[finite] = offsets * x_size * cex
-    return result
+    rows, _ = _grid_rows(
+        values, method=method, y_size=y_size, cex=cex, data_range=data_range
+    )
+    return determine_pos(rows, method, side) * x_size * cex
 
 
 def beeswarm(
@@ -379,10 +399,12 @@ def beeswarm(
     corral: str = "none",
     corral_width: float = 0.9,
     random_state: RandomState = None,
+    data_range: tuple[float, float] | None = None,
 ) -> FloatArray:
     """Compatibility wrapper returning offsets for one group of values.
 
     ``x_size`` and ``y_size`` override the inferred collision-circle diameters.
+    ``data_range`` supplies the expanded grid limits shared by plot groups.
     Positions use them to match ggbeeswarm's panel-scale sizing.
     """
     values_array = _vector(values)
@@ -414,6 +436,7 @@ def beeswarm(
             y_size=y_size,
             cex=float(cex),
             side=side,
+            data_range=data_range,
         )
         return _apply_corral(
             offsets,

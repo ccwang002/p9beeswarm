@@ -99,6 +99,19 @@ def test_beeswarm_default_uses_panel_scale_sizes_for_documented_iris_example() -
     np.testing.assert_allclose(result["x"], expected)
 
 
+def test_grid_methods_use_shared_data_range_and_preserve_axis_option():
+    data = pd.DataFrame({"x": [1, 1, 2, 2], "y": [0.0, 1.0, 0.1, 0.1]})
+    default = position_beeswarm(method="center", width=1, cex=10, orientation="x")
+    snapped = default.compute_panel(data, None, default.setup_params(data))
+    preserved = position_beeswarm(
+        method="center", width=1, cex=10, orientation="x", preserve_data_axis=True
+    )
+    original = preserved.compute_panel(data, None, preserved.setup_params(data))
+    np.testing.assert_allclose(snapped["y"], [0.04, 1.04, 0.14, 0.14])
+    np.testing.assert_array_equal(original["y"], data["y"])
+    np.testing.assert_array_equal(snapped["x"], original["x"])
+
+
 def test_quasirandom_forwards_vipor_parameters_and_varwidth():
     values = np.arange(8, dtype=float)
     position = position_quasirandom(

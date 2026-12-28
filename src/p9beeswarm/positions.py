@@ -18,6 +18,7 @@ from plotnine.scales.scale_continuous import scale_continuous
 from plotnine.scales.scale_discrete import scale_discrete
 
 from beeswarm import beeswarm, quasirandom
+from beeswarm.core import _grid_rows
 
 
 def _resolution(values: np.ndarray) -> float:
@@ -172,6 +173,11 @@ def _position_swarm(
     swarm_axis = "x" if x_is_discrete else "y"
     value_axis = "y" if x_is_discrete else "x"
     result = _as_numeric_axis(result, swarm_axis)
+    is_grid = algorithm == "beeswarm" and params["method"] in {
+        "center", "centre", "square", "hex"
+    }
+    if is_grid and not params["preserve_data_axis"]:
+        result[value_axis] = result[value_axis].astype(float)
 
     counts = result.groupby(swarm_axis, observed=True, dropna=False).size()
     inferred_max_length = int(counts.max()) if len(counts) else 0
@@ -215,7 +221,17 @@ def _position_swarm(
                 random_state=rng,
                 x_size=x_size,
                 y_size=y_size,
+                data_range=params.get("data_range"),
             )
+            if is_grid and not params["preserve_data_axis"]:
+                _, midpoints = _grid_rows(
+                    values,
+                    method=params["method"],
+                    y_size=y_size,
+                    cex=params["cex"],
+                    data_range=params.get("data_range"),
+                )
+                result.loc[indices, value_axis] = midpoints
         else:
             offsets = quasirandom(
                 values,
@@ -237,7 +253,20 @@ class _SwarmPosition(position):
     algorithm: ClassVar[str] = "quasirandom"
 
     def setup_params(self, data: pd.DataFrame) -> dict[str, Any]:
-        return deepcopy(self.params)
+        params = deepcopy(self.params)
+        if self.algorithm == "beeswarm" and params["method"] in {
+            "center", "centre", "square", "hex"
+        }:
+            value_axis = "y" if _orientation(data, params) else "x"
+            values = pd.to_numeric(data[value_axis], errors="coerce").to_numpy(
+                dtype=float
+            )
+            finite = values[np.isfinite(values)]
+            if finite.size:
+                minimum, maximum = float(np.min(finite)), float(np.max(finite))
+                span = maximum - minimum
+                params["data_range"] = (minimum - 0.01 * span, maximum + 0.01 * span)
+        return params
 
     @classmethod
     def compute_panel(cls, data, scales, params):
@@ -262,6 +291,7 @@ class position_beeswarm(_SwarmPosition):
         corral: str = "none",
         corral_width: float = 0.9,
         random_state: Any = None,
+        preserve_data_axis: bool = False,
     ):
         self.params = {
             "width": width,
@@ -275,6 +305,7 @@ class position_beeswarm(_SwarmPosition):
             "corral": corral,
             "corral_width": corral_width,
             "random_state": random_state,
+            "preserve_data_axis": preserve_data_axis,
         }
 
 
