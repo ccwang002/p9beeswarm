@@ -33,6 +33,7 @@ class SwarmResult:
     y: FloatArray
 
     def __getitem__(self, key: str | int) -> FloatArray:
+        """Return a coordinate column by name or index."""
         if key == "x" or key == 0:
             return self.x
         if key == "y" or key == 1:

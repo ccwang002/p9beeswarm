@@ -19,6 +19,7 @@ from vipor.core import _density
 
 
 def test_offseting() -> None:
+    """Check grouped offsets, input validation, determinism, and width scaling."""
     assert np.array_equal(offsetX([1], [1]), [0])
     assert np.array_equal(offsetX([1] * 10, list(range(1, 11))), [0] * 10)
     with pytest.raises(ValueError, match="not the same length"):
@@ -37,6 +38,7 @@ def test_offseting() -> None:
 
 
 def test_single_group_offseting() -> None:
+    """Check single-group offsets for edge cases, scaling, and supported methods."""
     assert np.array_equal(offsetSingleGroup([1]), [0])
     assert offsetSingleGroup([]).size == 0
     values = np.random.default_rng(1).normal(size=1000)
@@ -64,8 +66,9 @@ def test_single_group_offseting() -> None:
 
 
 def test_tukey_dense_is_jittered() -> None:
-    """Regression test: ``method="tukeyDense"`` must jitter its texture, like
-    R's ``vipor::tukeyTexture(y)`` (default ``jitter=TRUE``), instead of only
+    """Check that ``method="tukeyDense"`` jitters its texture.
+
+    Like R's ``vipor::tukeyTexture(y)`` (default ``jitter=TRUE``), it must avoid
     recycling the 50 discrete Tukey texture levels verbatim.
 
     Previously the Python implementation passed ``jitter=method == "tukey"``
@@ -83,6 +86,7 @@ def test_tukey_dense_is_jittered() -> None:
 
 
 def test_ave_with_args() -> None:
+    """Check grouped and overall averages with default and custom functions."""
     values = np.arange(1, 11)
     groups = [1, 2, 3, 4, 5] * 2
     assert np.array_equal(
@@ -95,6 +99,7 @@ def test_ave_with_args() -> None:
 
 
 def test_top_bottom_distribution() -> None:
+    """Check top-bottom ranks, proportions, and reversal behavior."""
     values = np.arange(1, 11)
     assert np.array_equal(topBottomDistribute(values), topBottomDistribute(values + 100))
     assert np.array_equal(topBottomDistribute(-values), topBottomDistribute(values, True))
@@ -108,6 +113,7 @@ def test_top_bottom_distribution() -> None:
 
 
 def test_van_der_corput() -> None:
+    """Check sequence values, uniqueness, bases, and invalid arguments."""
     assert np.allclose(vanDerCorput(3), [1 / 2, 1 / 4, 3 / 4])
     assert np.allclose(vanDerCorput(8), [1 / 2, 1 / 4, 3 / 4, 1 / 8, 5 / 8, 6 / 16, 14 / 16, 1 / 16])
     assert np.allclose(vanDerCorput(5, start=4), [1 / 8, 5 / 8, 6 / 16, 14 / 16, 1 / 16])
@@ -120,6 +126,7 @@ def test_van_der_corput() -> None:
 
 
 def test_number_splitting_and_combining() -> None:
+    """Check digit conversion in multiple bases and invalid inputs."""
     assert number2digits(0).size == 0
     assert np.array_equal(number2digits(5, 4), [1, 1])
     assert np.array_equal(number2digits(255), np.ones(8))
@@ -138,6 +145,7 @@ def test_number_splitting_and_combining() -> None:
 
 
 def test_vp_plot_returns_x_positions() -> None:
+    """Check plot positions equal the offsets shifted to the default x position."""
     values = np.random.default_rng(1).normal(size=100)
     assert len(vpPlot(y=values)) == 100
     assert np.allclose(vpPlot(y=values), 1 + offsetX(values))
@@ -150,6 +158,7 @@ def test_vp_plot_returns_x_positions() -> None:
 def test_offsets_match_upstream_r(
     r_vipor: Any, method: str
 ) -> None:
+    """Compare deterministic offsets and random output shape with upstream R."""
     values = np.array([-2, -1.5, -1, -0.2, 0, 0.1, 0.2, 1, 2, 3, 4], dtype=float)
     r_package, robjects = r_vipor
     r_values = r_package.offsetSingleGroup(
@@ -171,7 +180,9 @@ def test_offsets_match_upstream_r(
 
 
 def test_pseudorandom_offsets_match_upstream_r_distribution(r_vipor: Any) -> None:
-    """``method="pseudorandom"`` draws from R's ``stats::runif``/NumPy's
+    """Compare the pseudorandom offset distribution with upstream R.
+
+    ``method="pseudorandom"`` draws from R's ``stats::runif``/NumPy's
     ``Generator.random`` respectively, whose underlying algorithms differ, so
     individual offsets can't be compared point-for-point across many draws
     (see ``test_offsets_match_upstream_r`` above). Instead, check that both
@@ -234,6 +245,7 @@ def test_pseudorandom_offsets_match_upstream_r_distribution(r_vipor: Any) -> Non
 def test_density_matches_r_fft_kde(
     r_vipor: Any, values: list[float], nbins: int, adjust: float
 ) -> None:
+    """Compare density coordinates and normalized values with R's Gaussian KDE."""
     _, robjects = r_vipor
     expected = robjects.r["density"](
         robjects.FloatVector(values), n=nbins, adjust=adjust, kernel="gaussian"

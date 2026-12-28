@@ -19,6 +19,7 @@ from beeswarm import beeswarm
 
 @pytest.fixture(scope="module")
 def r_beeswarm() -> tuple[Any, Any]:
+    """Load R beeswarm and robjects, or skip if unavailable."""
     try:
         from rpy2 import robjects  # type: ignore[import-not-found, import-untyped]
         from rpy2.robjects import (  # type: ignore[import-not-found, import-untyped]
@@ -74,6 +75,7 @@ def _assert_matches_swarmx(
 
 
 def test_readme_iris_beeswarm_default_and_one_sided(r_beeswarm: tuple[Any, Any]) -> None:
+    """Compare default and one-sided Iris swarms with R coordinates."""
     from sklearn.datasets import load_iris
 
     dataset: Any = load_iris()
@@ -84,11 +86,13 @@ def test_readme_iris_beeswarm_default_and_one_sided(r_beeswarm: tuple[Any, Any])
 
 @pytest.mark.parametrize("cex", [0.5, 1.1])
 def test_readme_mpg_beeswarm_sizes(r_beeswarm: tuple[Any, Any], cex: float) -> None:
+    """Compare MPG swarm coordinates across point sizes with R."""
     for _, group in mpg.groupby("class", observed=True):
         _assert_matches_swarmx(r_beeswarm, group["hwy"], cex=cex)
 
 
 def test_readme_categorical_y_beeswarm(r_beeswarm: tuple[Any, Any]) -> None:
+    """Compare MPG group coordinates for the categorical-y example with R."""
     for _, group in mpg.groupby("class", observed=True):
         _assert_matches_swarmx(r_beeswarm, group["hwy"], cex=0.5)
 
@@ -97,6 +101,7 @@ def test_readme_categorical_y_beeswarm(r_beeswarm: tuple[Any, Any]) -> None:
 def test_readme_beeswarm_swarm_methods(
     r_beeswarm: tuple[Any, Any], method: str
 ) -> None:
+    """Compare swarm and compactswarm coordinates with R."""
     values = np.random.default_rng(12345).choice(np.arange(1, 101), 200)
     _assert_matches_swarmx(r_beeswarm, values, cex=2.5, method=method)
 
@@ -105,6 +110,7 @@ def test_readme_beeswarm_swarm_methods(
 def test_readme_beeswarm_priorities(
     r_beeswarm: tuple[Any, Any], priority: str
 ) -> None:
+    """Compare swarm coordinates across placement priorities with R."""
     rng = np.random.default_rng(12345)
     values = np.concatenate(
         [rng.normal(location, 1, size) for location, size in zip((1, 2, 3), (20, 40, 80))]

@@ -14,6 +14,7 @@ from p9beeswarm.positions import get_range
 
 @pytest.fixture(scope="module")
 def r_ggbeeswarm_helpers() -> Any:
+    """Load R ggbeeswarm dependencies and return robjects, or skip."""
     try:
         from rpy2 import robjects  # type: ignore[import-not-found, import-untyped]
         from rpy2.robjects import (  # type: ignore[import-not-found, import-untyped]
@@ -39,6 +40,7 @@ def r_ggbeeswarm_helpers() -> Any:
 def test_get_range_matches_ggbeeswarm(
     r_ggbeeswarm_helpers: Any, scale_kind: str, limits: list[Any]
 ) -> None:
+    """Compare discrete and continuous scale ranges with ggbeeswarm."""
     robjects = r_ggbeeswarm_helpers
     if scale_kind == "discrete":
         r_limits = robjects.StrVector(limits)
@@ -58,6 +60,7 @@ def test_get_range_matches_ggbeeswarm(
 def test_determine_pos_matches_ggbeeswarm(
     r_ggbeeswarm_helpers: Any, method: str, side: int
 ) -> None:
+    """Compare position methods and sides with ggbeeswarm."""
     values = np.array([1, 1, 1, 2, 2, 2], dtype=float)
     robjects = r_ggbeeswarm_helpers
     expected = np.asarray(

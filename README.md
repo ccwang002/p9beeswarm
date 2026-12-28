@@ -177,11 +177,14 @@ Review the resulting `renv.lock` diff, run the upstream comparison tests, and co
 
 ### Linting and type checking
 
-Lint with [Ruff][ruff]:
+Lint with [Ruff][ruff], including Google-style docstring checks:
 
 ```sh
 uv run ruff check .
 ```
+
+Format Python files and Python examples in docstrings with `uv run ruff format`.
+Use `uv run ruff format --check` to check formatting without modifying files.
 
 Type-check using [mypy][mypy]:
 

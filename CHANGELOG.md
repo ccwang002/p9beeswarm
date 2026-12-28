@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Expanded the beeswarm and quasirandom geom and position docstrings with parameter details and examples.
 
 
 ## [0.3.0] - 2026-09-20

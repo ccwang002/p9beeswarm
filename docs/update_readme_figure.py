@@ -20,6 +20,7 @@ OUTPUT = REPO_ROOT / "docs" / "penguins-beeswarm.png"
 
 
 def build_plot() -> p9.ggplot:
+    """Build the penguin body-mass plot used in the README."""
     penguins_plot = (
         p9.ggplot(
             penguins,
@@ -37,6 +38,7 @@ def build_plot() -> p9.ggplot:
 
 
 def main() -> None:
+    """Save the README plot as a PNG at the configured output path."""
     plot = build_plot()
     plot.save(OUTPUT, width=6, height=4, dpi=300, verbose=False)
     print(f"Wrote {OUTPUT}")

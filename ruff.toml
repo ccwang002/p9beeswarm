@@ -2,4 +2,10 @@ target-version = "py314"
 line-length = 88
 
 [lint]
-extend-select = ["I"]
+extend-select = ["I", "D"]
+
+[lint.pydocstyle]
+convention = "google"
+
+[format]
+docstring-code-format = true

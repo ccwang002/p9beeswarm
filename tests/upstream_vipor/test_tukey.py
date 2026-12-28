@@ -16,6 +16,7 @@ from vipor import (
 
 
 def test_permuting() -> None:
+    """Check permutations of empty, numeric, and string inputs."""
     assert permute(()) is None
     assert permute((1,)) == [(1,)]
     assert permute((1, 2)) == [(1, 2), (2, 1)]
@@ -24,6 +25,7 @@ def test_permuting() -> None:
 
 
 def test_tukey_permutations() -> None:
+    """Check Tukey permutation counts and constraints on runs."""
     assert len(tukeyPermutes()) == 32
     assert len(tukeyPermutes(5, 2)) == 32
     assert len(tukeyPermutes(3, 2)) == 4
@@ -36,6 +38,7 @@ def test_tukey_permutations() -> None:
 
 
 def test_tukey_permutation_string() -> None:
+    """Check permutation strings contain balanced values and short directional runs."""
     generated = generatePermuteString(20, random_state=1)
     assert np.array_equal(np.sort(generated), np.repeat(np.arange(1, 6), 20))
     generated = generatePermuteString(10, 7, random_state=1)
@@ -50,6 +53,7 @@ def test_tukey_permutation_string() -> None:
 
 
 def test_tukey_offset_positions() -> None:
+    """Check Tukey offset positions and lengths for different dimensions."""
     expected = np.repeat(np.arange(1, 98, 4), 2)
     assert np.array_equal(np.sort(tukeyT(random_state=1)), expected)
     assert np.array_equal(np.sort(tukeyT(10, 5, random_state=1)), expected)
@@ -60,6 +64,7 @@ def test_tukey_offset_positions() -> None:
 
 
 def test_tukey_texture() -> None:
+    """Check texture length, range, jitter, thinning, and hollowing."""
     assert len(tukeyTexture(np.arange(200), random_state=1)) == 200
     assert len(tukeyTexture(np.arange(1234), random_state=1)) == 1234
     texture = tukeyTexture(np.arange(1234), random_state=1)
@@ -87,9 +92,10 @@ def test_tukey_texture() -> None:
 
 @pytest.mark.parametrize("n", [51, 100, 150, 234])
 def test_tukey_texture_recycles_base_pattern_with_boost(n: int) -> None:
-    """Regression test for the base 50-value texture (with its "+2" boost on
-    the 26th-50th values) being recycled as a whole for inputs longer than
-    50, matching R's ``vipor::tukeyTexture`` (``offset[26:50] <- offset[26:50] + 2``
+    """Check that the boosted base texture is recycled as a whole.
+
+    The base 50-value texture includes a "+2" boost on its 26th-50th values,
+    matching R's ``vipor::tukeyTexture`` (``offset[26:50] <- offset[26:50] + 2``
     applied *before* ``rep(offset, length.out = n)``).
 
     Previously, ``+2`` was applied only once, to the first 50 output values,
@@ -103,6 +109,7 @@ def test_tukey_texture_recycles_base_pattern_with_boost(n: int) -> None:
 
 @pytest.mark.parametrize("n", [0, 1, 2, 3, 8])
 def test_tukey_texture_accepts_small_inputs(n: int) -> None:
+    """Check texture length for empty and small inputs."""
     assert len(tukeyTexture(np.arange(n), random_state=1)) == n
 
 
@@ -116,7 +123,9 @@ def test_tukey_texture_accepts_small_inputs(n: int) -> None:
 
 @pytest.mark.parametrize("n", [50, 100, 250])
 def test_tukey_texture_recycled_sum_matches_upstream_r(r_vipor: Any, n: int) -> None:
-    """The un-jittered, un-thinned texture is always the same 50-value
+    """Compare recycled texture sums with upstream R.
+
+    The un-jittered, un-thinned texture is always the same 50-value
     pattern (25 values from ``tukeyT()`` doubled, with a "+2" boost applied
     to exactly 25 of them) recycled to length ``n``, so its sum is a fixed
     multiple of 2500 regardless of which permutations the RNG selects. Check
@@ -141,7 +150,9 @@ def test_tukey_texture_recycled_sum_matches_upstream_r(r_vipor: Any, n: int) -> 
 def test_tukey_texture_thin_forces_isolated_points_to_match_upstream_r(
     r_vipor: Any,
 ) -> None:
-    """Points sufficiently isolated from their neighbours (per ``delta``) are
+    """Compare thinning of isolated points with upstream R.
+
+    Points sufficiently isolated from their neighbours (per ``delta``) are
     forced to the texture's middle value (50) by ``thin=True``, regardless of
     which random Tukey permutations were otherwise drawn. Verify this against
     a real call into R's ``vipor::tukeyTexture``.
@@ -164,8 +175,9 @@ def test_tukey_texture_thin_forces_isolated_points_to_match_upstream_r(
 
 @pytest.mark.parametrize("n", [10, 100, 1234])
 def test_tukey_texture_shape_and_range_match_upstream_r(r_vipor: Any, n: int) -> None:
-    """Regardless of RNG draws, both implementations must return one texture
-    value per input point, bounded to the documented ``[0, 100]`` range.
+    """Compare texture shape and range with upstream R.
+
+    Regardless of RNG draws, both return one value per input in ``[0, 100]``.
     """
     r_package, robjects = r_vipor
     r_input = robjects.FloatVector(range(n))

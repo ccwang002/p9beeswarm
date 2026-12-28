@@ -1,3 +1,5 @@
+"""Test position calculations and plotnine geom integration."""
+
 from typing import Any
 
 import numpy as np
@@ -24,6 +26,7 @@ def _data():
 
 
 def test_get_range_matches_upstream_scale_rules():
+    """Check discrete, continuous, and zero-width scale ranges."""
     discrete = scale_x_discrete(limits=["a", "b", "a"])
     continuous = scale_y_continuous(limits=(2, 8))
     zero = scale_x_continuous(limits=(5, 5))
@@ -34,6 +37,7 @@ def test_get_range_matches_upstream_scale_rules():
 
 
 def test_determine_pos_matches_upstream_layout_rules():
+    """Check centered, square, and hexagonal layouts across sides."""
     rows = np.array([1, 1, 1, 2, 2, 2])
     np.testing.assert_allclose(determine_pos(rows, "center", 0), [-1, 0, 1, -1, 0, 1])
     np.testing.assert_allclose(determine_pos(rows, "square", 0), [-1, 0, 1, -1, 0, 1])
@@ -43,6 +47,7 @@ def test_determine_pos_matches_upstream_layout_rules():
 
 
 def test_positions_share_orientation_and_preserve_missing_values():
+    """Check beeswarm orientations and propagation of missing values."""
     data = _data()
     data.loc[1, "y"] = np.nan
     params = position_beeswarm(orientation="x").setup_params(data)
@@ -57,6 +62,7 @@ def test_positions_share_orientation_and_preserve_missing_values():
 
 
 def test_dodge_and_corral_are_applied_by_the_position():
+    """Check group dodging and gutter bounds in a beeswarm position."""
     data = _data()
     dodged = position_beeswarm(
         width=0.2, dodge_width=0.8, corral="gutter", corral_width=0.4
@@ -69,6 +75,7 @@ def test_dodge_and_corral_are_applied_by_the_position():
 
 
 def test_beeswarm_forwards_algorithm_method():
+    """Check the swarm method separates coincident points."""
     position = position_beeswarm(method="swarm", width=0.2)
     data = pd.DataFrame({"x": 1, "y": [0.0, 0.0, 0.0]})
     result = position.compute_panel(data, None, position.setup_params(data))
@@ -76,6 +83,7 @@ def test_beeswarm_forwards_algorithm_method():
 
 
 def test_beeswarm_default_uses_panel_scale_sizes_for_documented_iris_example() -> None:
+    """Compare default iris plot positions with scale-sized swarm offsets."""
     dataset: Any = load_iris()
     iris = pd.DataFrame(
         dataset.data,
@@ -100,6 +108,7 @@ def test_beeswarm_default_uses_panel_scale_sizes_for_documented_iris_example() -
 
 
 def test_quasirandom_forwards_vipor_parameters_and_varwidth():
+    """Compare quasirandom position offsets with configured vipor offsets."""
     values = np.arange(8, dtype=float)
     position = position_quasirandom(
         width=0.4, varwidth=True, bandwidth=0.5, nbins=32, method="tukey"
@@ -113,6 +122,7 @@ def test_quasirandom_forwards_vipor_parameters_and_varwidth():
 
 
 def test_quasirandom_default_width_uses_dodged_group_spacing():
+    """Check default quasirandom width uses spacing after dodging."""
     data = pd.DataFrame(
         {
             "x": [1.0] * 6,
@@ -133,6 +143,7 @@ def test_quasirandom_default_width_uses_dodged_group_spacing():
 
 
 def test_geoms_use_matching_position_objects_and_build():
+    """Check both geoms select matching positions and build plots."""
     for geom, position_name in (
         (geom_beeswarm(), "position_beeswarm"),
         (geom_quasirandom(varwidth=True), "position_quasirandom"),
