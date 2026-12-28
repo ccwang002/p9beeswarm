@@ -8,13 +8,14 @@ format:
     code-fold: true
     embed-resources: true
 execute:
-  fig-width: 7
-  fig-height: 5
+  fig-width: 5
+  fig-height: 4
 ---
 
 This page recreates the [upstream ggbeeswarm README examples](https://github.com/eclarke/ggbeeswarm#examples).
 The Python and upstream R plots are executed in adjacent Quarto cells and
-displayed side by side. Click **Code** to expand either implementation.
+displayed side by side with matching 5-by-4-inch figure sizes. Click **Code**
+to expand either implementation.
 
 ## Rendering
 
@@ -54,6 +55,8 @@ from rpy2 import robjects
 from rpy2.robjects import conversion, default_converter, pandas2ri
 from sklearn.datasets import load_iris
 from p9beeswarm import geom_beeswarm, geom_quasirandom
+
+p9.theme_set(p9.theme_get() + p9.theme(figure_size=(5, 4)))
 
 dataset = load_iris()
 iris = pd.DataFrame(dataset.data, columns=["Sepal.Length", "Sepal.Width", "Petal.Length", "Petal.Width"]).assign(Species=[dataset.target_names[i] for i in dataset.target])
@@ -343,7 +346,8 @@ points in grid rows. Both implementations discretize the data axis to the
 row centers by default. Set `preserve_data_axis=True` in Python or
 `preserve.data.axis=TRUE` in R to keep the original values; row assignments
 and horizontal positions remain the same. `priority` does not affect grid
-placement.
+placement. The R warning about this documented discretization is hidden in
+the grid examples to keep the figures side by side.
 
 ::: {layout-ncol=2}
 ```{python Python: center grid}
@@ -354,6 +358,7 @@ placement.
 ```
 ```{r R: center grid}
 #| fig-cap: "R: center grid"
+#| warning: false
 
 print(ggplot(alternative, aes(x, y)) +
     geom_beeswarm(cex = 2.5, method = "center") + ggtitle("center"))
@@ -369,6 +374,7 @@ print(ggplot(alternative, aes(x, y)) +
 ```
 ```{r R: square grid}
 #| fig-cap: "R: square grid"
+#| warning: false
 
 print(ggplot(alternative, aes(x, y)) +
     geom_beeswarm(cex = 2.5, method = "square") + ggtitle("square"))
@@ -384,6 +390,7 @@ print(ggplot(alternative, aes(x, y)) +
 ```
 ```{r R: hex grid}
 #| fig-cap: "R: hex grid"
+#| warning: false
 
 print(ggplot(alternative, aes(x, y)) +
     geom_beeswarm(cex = 2.5, method = "hex") + ggtitle("hex"))
