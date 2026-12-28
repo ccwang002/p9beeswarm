@@ -224,6 +224,52 @@ r_plot <- function(method = "quasirandom", matched = TRUE, packed = FALSE, datas
       axis.title.y = element_text(color = "#526078", size = 9)
     )
 }
+
+methods <- data.frame(
+  method = c("quasirandom", "smiley", "frowney", "pseudorandom", "tukey", "tukeyDense", "swarm", "compactswarm", "center", "square", "hex"),
+  packed = c(rep(FALSE, 6), rep(TRUE, 5)),
+  plotnine = c(rep(TRUE, 4), rep(FALSE, 7))
+)
+
+position_difference <- function(reference, candidate, expected_n) {
+  paired <- merge(reference, candidate, by = "label", suffixes = c("_reference", "_candidate"))
+  if (nrow(paired) != expected_n || anyDuplicated(paired$label)) {
+    stop("The implementations did not retain the same observations")
+  }
+  c(
+    max(abs(paired$x_reference - paired$x_candidate)),
+    max(abs(paired$y_reference - paired$y_candidate))
+  )
+}
+
+format_difference <- function(value) {
+  if (is.na(value)) "—" else if (value < 1e-12) "< 1e-12" else sprintf("%.4f", value)
+}
+
+coordinate_difference_table <- function(dataset, expected_n) {
+  rows <- lapply(seq_len(nrow(methods)), function(index) {
+    method <- methods$method[index]
+    packed <- methods$packed[index]
+    r_positions <- ggplot_build(r_plot(method, packed = packed, dataset = dataset))$data[[1]][, c("label", "x", "y")]
+    local_positions <- py$python_positions("local", method, packed = packed, dataset = dataset)
+    local_vs_r <- position_difference(r_positions, local_positions, expected_n)
+    local_vs_plotnine <- if (methods$plotnine[index]) {
+      plotnine_positions <- py$python_positions("plotnine", method, dataset = dataset)
+      position_difference(plotnine_positions, local_positions, expected_n)
+    } else {
+      c(NA_real_, NA_real_)
+    }
+    data.frame(
+      Method = method,
+      `p9beeswarm vs plotnine: max |Δx|` = format_difference(local_vs_plotnine[1]),
+      `p9beeswarm vs plotnine: max |Δy|` = format_difference(local_vs_plotnine[2]),
+      `p9beeswarm vs R: max |Δx|` = format_difference(local_vs_r[1]),
+      `p9beeswarm vs R: max |Δy|` = format_difference(local_vs_r[2]),
+      check.names = FALSE
+    )
+  })
+  do.call(rbind, rows)
+}
 ```
 
 ## Defaults
@@ -520,55 +566,39 @@ print(r_plot("quasirandom", dataset = "mpg"))
 ```
 :::
 
+### Coordinate differences
+
+Maximum absolute differences are computed on the same 150 observations,
+matched by observation ID. Horizontal values are in category-axis units and
+vertical values are in miles per gallon. Each row compares p9beeswarm with
+plotnine upstream and with R ggbeeswarm; plotnine cells are `—` where
+plotnine has no equivalent spread. Plotnine jitters the integer y values, so
+its vertical differences are nonzero.
+
+```{r}
+#| echo: false
+
+mpg_comparison <- coordinate_difference_table("mpg", nrow(mpg_data_r))
+
+knitr::kable(mpg_comparison, align = c("l", "r", "r", "r", "r"))
+```
+
 ## Coordinate differences
 
 The table joins built positions by observation ID for the penguin dataset.
 Values are maximum absolute differences in category-axis units for x and
-millimeters for y. Tied measurements can exchange horizontal positions among
+millimeters for y. Each row compares p9beeswarm with plotnine upstream and
+with R ggbeeswarm; plotnine cells are `—` where plotnine has no equivalent
+spread. Tied measurements can exchange horizontal positions among
 observations without producing a visible difference. Random methods use the
 same numeric seed but different random streams.
 
 ```{r}
 #| echo: false
 
-position_difference <- function(reference, candidate, expected_n = nrow(penguin_data_r)) {
-  paired <- merge(reference, candidate, by = "label", suffixes = c("_r", "_python"))
-  if (nrow(paired) != expected_n || anyDuplicated(paired$label)) {
-    stop("The implementations did not retain the same observations")
-  }
-  c(max(abs(paired$x_r - paired$x_python)), max(abs(paired$y_r - paired$y_python)))
-}
+comparison <- coordinate_difference_table("penguins", nrow(penguin_data_r))
 
-format_difference <- function(value) {
-  if (is.na(value)) "—" else if (value < 1e-12) "< 1e-12" else sprintf("%.4f", value)
-}
-
-methods <- data.frame(
-  method = c("quasirandom", "smiley", "frowney", "pseudorandom", "tukey", "tukeyDense", "swarm", "compactswarm", "center", "square", "hex"),
-  packed = c(rep(FALSE, 6), rep(TRUE, 5)),
-  plotnine = c(rep(TRUE, 4), rep(FALSE, 7))
-)
-
-comparison <- lapply(seq_len(nrow(methods)), function(index) {
-  method <- methods$method[index]
-  packed <- methods$packed[index]
-  reference <- ggplot_build(r_plot(method, packed = packed))$data[[1]][, c("label", "x", "y")]
-  local <- position_difference(reference, py$python_positions("local", method, packed = packed))
-  upstream <- if (methods$plotnine[index]) {
-    position_difference(reference, py$python_positions("plotnine", method))[1]
-  } else {
-    NA_real_
-  }
-  data.frame(
-    Method = method,
-    `Plotnine vs R: max |Δx|` = format_difference(upstream),
-    `p9beeswarm vs R: max |Δx|` = format_difference(local[1]),
-    `p9beeswarm vs R: max |Δy|` = format_difference(local[2]),
-    check.names = FALSE
-  )
-})
-
-knitr::kable(do.call(rbind, comparison), align = c("l", "r", "r", "r"))
+knitr::kable(comparison, align = c("l", "r", "r", "r", "r"))
 ```
 
 ## GLP-1 dataset: reported ages
@@ -815,33 +845,17 @@ print(r_plot("hex", packed = TRUE, dataset = "glp1"))
 
 Maximum absolute differences are computed on the same 360 report rows,
 matched by their local sample-row IDs. Horizontal values are in category-axis
-units and vertical values are in years. Differences between random methods
-are expected because the random streams differ.
+units and vertical values are in years. Each row compares p9beeswarm with
+plotnine upstream and with R ggbeeswarm; plotnine cells are `—` where
+plotnine has no equivalent spread. Differences between random methods are
+expected because the random streams differ.
 
 ```{r}
 #| echo: false
 
-glp1_comparison <- lapply(seq_len(nrow(methods)), function(index) {
-  method <- methods$method[index]
-  packed <- methods$packed[index]
-  reference <- ggplot_build(r_plot(method, packed = packed, dataset = "glp1"))$data[[1]][, c("label", "x", "y")]
-  local <- position_difference(reference, py$python_positions("local", method, packed = packed, dataset = "glp1"), nrow(glp1_data_r))
-  upstream <- if (methods$plotnine[index]) {
-    position_difference(reference, py$python_positions("plotnine", method, dataset = "glp1"), nrow(glp1_data_r))
-  } else {
-    c(NA_real_, NA_real_)
-  }
-  data.frame(
-    Method = method,
-    `Plotnine vs R: max |Δx|` = format_difference(upstream[1]),
-    `Plotnine vs R: max |Δy|` = format_difference(upstream[2]),
-    `p9beeswarm vs R: max |Δx|` = format_difference(local[1]),
-    `p9beeswarm vs R: max |Δy|` = format_difference(local[2]),
-    check.names = FALSE
-  )
-})
+glp1_comparison <- coordinate_difference_table("glp1", nrow(glp1_data_r))
 
-knitr::kable(do.call(rbind, glp1_comparison), align = c("l", "r", "r", "r", "r"))
+knitr::kable(glp1_comparison, align = c("l", "r", "r", "r", "r"))
 ```
 
 {{< pagebreak >}}
