@@ -48,7 +48,9 @@ def test_tukey_permutation_string() -> None:
         generatePermuteString(100, 5, random_state=1),
     ):
         directions = np.diff(generated) > 0
-        boundaries = np.r_[0, np.flatnonzero(directions[1:] != directions[:-1]) + 1, len(directions)]
+        boundaries = np.r_[
+            0, np.flatnonzero(directions[1:] != directions[:-1]) + 1, len(directions)
+        ]
         assert np.diff(boundaries).max() < 3
 
 
@@ -71,7 +73,9 @@ def test_tukey_texture() -> None:
     assert np.max(texture) <= 100
     assert np.min(texture) >= 0
     assert len(np.unique(tukeyTexture(np.arange(100), random_state=1))) == 100
-    assert len(np.unique(tukeyTexture(np.arange(100), jitter=False, random_state=1))) == 50
+    assert (
+        len(np.unique(tukeyTexture(np.arange(100), jitter=False, random_state=1))) == 50
+    )
     thin_values = tukeyTexture(
         np.array([-100, *range(1, 101), 101.1]),
         delta=1,

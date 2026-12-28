@@ -174,7 +174,10 @@ def _position_swarm(
     value_axis = "y" if x_is_discrete else "x"
     result = _as_numeric_axis(result, swarm_axis)
     is_grid = algorithm == "beeswarm" and params["method"] in {
-        "center", "centre", "square", "hex"
+        "center",
+        "centre",
+        "square",
+        "hex",
     }
     if is_grid and not params["preserve_data_axis"]:
         result[value_axis] = result[value_axis].astype(float)
@@ -253,7 +256,10 @@ class _SwarmPosition(position):
     def setup_params(self, data: pd.DataFrame) -> dict[str, Any]:
         params = deepcopy(self.params)
         if self.algorithm == "beeswarm" and params["method"] in {
-            "center", "centre", "square", "hex"
+            "center",
+            "centre",
+            "square",
+            "hex",
         }:
             value_axis = "y" if _orientation(data, params) else "x"
             values = pd.to_numeric(data[value_axis], errors="coerce").to_numpy(

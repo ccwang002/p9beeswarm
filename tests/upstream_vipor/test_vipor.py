@@ -83,15 +83,11 @@ def test_tukey_dense_is_jittered() -> None:
     assert len(np.unique(offsets)) == len(values)
 
 
-
-
 def test_ave_with_args() -> None:
     """Check grouped and overall averages with default and custom functions."""
     values = np.arange(1, 11)
     groups = [1, 2, 3, 4, 5] * 2
-    assert np.array_equal(
-        aveWithArgs(values, groups), [3.5, 4.5, 5.5, 6.5, 7.5] * 2
-    )
+    assert np.array_equal(aveWithArgs(values, groups), [3.5, 4.5, 5.5, 6.5, 7.5] * 2)
     assert np.array_equal(
         aveWithArgs(values, groups, FUN=np.median), [3.5, 4.5, 5.5, 6.5, 7.5] * 2
     )
@@ -101,12 +97,18 @@ def test_ave_with_args() -> None:
 def test_top_bottom_distribution() -> None:
     """Check top-bottom ranks, proportions, and reversal behavior."""
     values = np.arange(1, 11)
-    assert np.array_equal(topBottomDistribute(values), topBottomDistribute(values + 100))
-    assert np.array_equal(topBottomDistribute(-values), topBottomDistribute(values, True))
+    assert np.array_equal(
+        topBottomDistribute(values), topBottomDistribute(values + 100)
+    )
+    assert np.array_equal(
+        topBottomDistribute(-values), topBottomDistribute(values, True)
+    )
     assert np.array_equal(topBottomDistribute([1000]), [0.5])
     assert np.array_equal(np.sort(topBottomDistribute(values)[-2:]), [0, 1])
     assert np.array_equal(np.sort(topBottomDistribute(values, True)[:2]), [0, 1])
-    assert np.array_equal(np.sort(topBottomDistribute(values, prop=False)[-2:]), [1, 10])
+    assert np.array_equal(
+        np.sort(topBottomDistribute(values, prop=False)[-2:]), [1, 10]
+    )
     assert np.array_equal(
         np.sort(topBottomDistribute(values, prop=False)[:5]), [3, 4, 5, 6, 7]
     )
@@ -115,8 +117,12 @@ def test_top_bottom_distribution() -> None:
 def test_van_der_corput() -> None:
     """Check sequence values, uniqueness, bases, and invalid arguments."""
     assert np.allclose(vanDerCorput(3), [1 / 2, 1 / 4, 3 / 4])
-    assert np.allclose(vanDerCorput(8), [1 / 2, 1 / 4, 3 / 4, 1 / 8, 5 / 8, 6 / 16, 14 / 16, 1 / 16])
-    assert np.allclose(vanDerCorput(5, start=4), [1 / 8, 5 / 8, 6 / 16, 14 / 16, 1 / 16])
+    assert np.allclose(
+        vanDerCorput(8), [1 / 2, 1 / 4, 3 / 4, 1 / 8, 5 / 8, 6 / 16, 14 / 16, 1 / 16]
+    )
+    assert np.allclose(
+        vanDerCorput(5, start=4), [1 / 8, 5 / 8, 6 / 16, 14 / 16, 1 / 16]
+    )
     assert np.allclose(vanDerCorput(3, 3), [1 / 3, 2 / 3, 1 / 9])
     assert len(np.unique(vanDerCorput(10000))) == 10000
     with pytest.raises(ValueError, match="base"):
@@ -155,9 +161,7 @@ def test_vp_plot_returns_x_positions() -> None:
     "method",
     ["quasirandom", "pseudorandom", "maxout", "minout", "tukey", "tukeyDense"],
 )
-def test_offsets_match_upstream_r(
-    r_vipor: Any, method: str
-) -> None:
+def test_offsets_match_upstream_r(r_vipor: Any, method: str) -> None:
     """Compare deterministic offsets and random output shape with upstream R."""
     values = np.array([-2, -1.5, -1, -0.2, 0, 0.1, 0.2, 1, 2, 3, 4], dtype=float)
     r_package, robjects = r_vipor
@@ -174,9 +178,7 @@ def test_offsets_match_upstream_r(
         assert np.all(np.isfinite(actual))
         assert np.all(np.isfinite(expected))
         return
-    np.testing.assert_allclose(
-        actual, expected, rtol=1e-4, atol=1e-4
-    )
+    np.testing.assert_allclose(actual, expected, rtol=1e-4, atol=1e-4)
 
 
 def test_pseudorandom_offsets_match_upstream_r_distribution(r_vipor: Any) -> None:

@@ -35,7 +35,11 @@ def r_ggbeeswarm_helpers() -> Any:
 
 @pytest.mark.parametrize(
     ("scale_kind", "limits"),
-    [("discrete", ["a", "b", "a"]), ("continuous", [2.0, 8.0]), ("continuous", [5.0, 5.0])],
+    [
+        ("discrete", ["a", "b", "a"]),
+        ("continuous", [2.0, 8.0]),
+        ("continuous", [5.0, 5.0]),
+    ],
 )
 def test_get_range_matches_ggbeeswarm(
     r_ggbeeswarm_helpers: Any, scale_kind: str, limits: list[Any]

@@ -48,7 +48,9 @@ def _assert_matches_vipor(
     if max_length is not None:
         arguments["maxLength"] = max_length
     expected = 0.4 * np.asarray(
-        r_package.offsetSingleGroup(robjects.FloatVector(values_array.tolist()), **arguments),
+        r_package.offsetSingleGroup(
+            robjects.FloatVector(values_array.tolist()), **arguments
+        ),
         dtype=float,
     )
     np.testing.assert_allclose(
@@ -96,7 +98,9 @@ def test_readme_quasirandom_varwidth(r_vipor: tuple[Any, Any]) -> None:
 
 
 @pytest.mark.parametrize("method", ["tukey", "tukeyDense", "pseudorandom"])
-def test_readme_quasirandom_stochastic_methods_produce_point_locations(method: str) -> None:
+def test_readme_quasirandom_stochastic_methods_produce_point_locations(
+    method: str,
+) -> None:
     """Check stochastic Iris offsets are finite, bounded, and correctly sized."""
     from sklearn.datasets import load_iris
 

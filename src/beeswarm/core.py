@@ -62,7 +62,9 @@ def _recycle(x: FloatArray, y: FloatArray) -> tuple[FloatArray, FloatArray]:
     raise ValueError("x and y must have the same length (or one must be scalar)")
 
 
-def _priority_order(values: FloatArray, priority: str, rng: np.random.Generator) -> NDArray[np.int_]:
+def _priority_order(
+    values: FloatArray, priority: str, rng: np.random.Generator
+) -> NDArray[np.int_]:
     if priority not in {"ascending", "descending", "density", "random", "none"}:
         raise ValueError(
             "priority must be one of 'ascending', 'descending', 'density', 'random', or 'none'"
@@ -94,7 +96,7 @@ def _density_at(values: FloatArray) -> FloatArray:
     scale = min(sd, iqr / 1.34)
     if not np.isfinite(scale) or scale <= 0:
         scale = sd if sd > 0 else span
-    bandwidth = max(0.9 * scale * values.size ** -0.2, span / 1000)
+    bandwidth = max(0.9 * scale * values.size**-0.2, span / 1000)
     distances = (values[:, None] - values[None, :]) / bandwidth
     return np.exp(-0.5 * distances * distances).sum(axis=1)
 
@@ -205,7 +207,9 @@ def _apply_corral(
     rng: np.random.Generator,
 ) -> FloatArray:
     if corral not in {"none", "gutter", "wrap", "random", "omit"}:
-        raise ValueError("corral must be one of 'none', 'gutter', 'wrap', 'random', or 'omit'")
+        raise ValueError(
+            "corral must be one of 'none', 'gutter', 'wrap', 'random', or 'omit'"
+        )
     if corral == "none":
         return offsets
     if not np.isfinite(corral_width) or corral_width <= 0:
@@ -274,12 +278,16 @@ def swarmx(
         raise ValueError("all x values must be equal in swarmx")
     transformed = y_values.copy()
     log_value = "" if log is None else str(log)
-    if any(axis not in "xy" for axis in log_value) or len(set(log_value)) != len(log_value):
+    if any(axis not in "xy" for axis in log_value) or len(set(log_value)) != len(
+        log_value
+    ):
         raise ValueError("log must be None, 'x', 'y', or 'xy'")
     if "y" in log_value:
         if np.any(np.isfinite(transformed) & (transformed <= 0)):
             raise ValueError("log-scaled y values must be positive")
-        transformed[np.isfinite(transformed)] = np.log10(transformed[np.isfinite(transformed)])
+        transformed[np.isfinite(transformed)] = np.log10(
+            transformed[np.isfinite(transformed)]
+        )
     base_x = x_values.copy()
     if "x" in log_value:
         if np.any(x_values <= 0):
@@ -298,7 +306,7 @@ def swarmx(
     offsets = _apply_corral(offsets, corral, float(corral_width), side, generator)
     result_x = base_x + offsets
     if "x" in log_value:
-        result_x = 10 ** result_x
+        result_x = 10**result_x
     return SwarmResult(result_x, y_values)
 
 
@@ -447,7 +455,9 @@ def beeswarm(
             _rng(random_state),
         )
     else:
-        raise ValueError("method must be swarm, compactswarm, center, centre, hex, or square")
+        raise ValueError(
+            "method must be swarm, compactswarm, center, centre, hex, or square"
+        )
     return swarmx(
         np.zeros(values_array.size),
         values_array,

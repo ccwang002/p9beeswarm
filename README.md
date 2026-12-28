@@ -181,7 +181,8 @@ Review the resulting `renv.lock` diff, run the upstream comparison tests, and co
 Lint and format with [Ruff][ruff]:
 
 ```sh
-uv run ruff format --check .
+uv run ruff format .
+uv run ruff check --fix .
 ```
 
 Format Python files and Python examples in docstrings with `uv run ruff format`.

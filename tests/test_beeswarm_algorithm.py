@@ -18,11 +18,15 @@ def test_swarmx_returns_upstream_style_columns_and_checks_collisions():
 @pytest.mark.parametrize("side, expected", [(1, [0, 1, 2]), (-1, [0, -1, -2])])
 def test_swarmx_one_sided_layout(compact, side, expected):
     """Check both one-sided layouts with and without compaction."""
-    result = swarmx(np.zeros(3), np.zeros(3), x_size=1, y_size=1, side=side, compact=compact)
+    result = swarmx(
+        np.zeros(3), np.zeros(3), x_size=1, y_size=1, side=side, compact=compact
+    )
     np.testing.assert_allclose(result.x, expected)
 
 
-@pytest.mark.parametrize("priority", ["ascending", "descending", "density", "random", "none"])
+@pytest.mark.parametrize(
+    "priority", ["ascending", "descending", "density", "random", "none"]
+)
 def test_priority_modes_are_deterministic(priority):
     """Check each priority mode is reproducible with a fixed seed."""
     values = np.array([0.0, 0.01, 0.02, 1.0])
@@ -75,15 +79,21 @@ def test_beeswarm_methods_and_vipor_helpers():
         ("center", [-1.5, -0.5, 0.5, 1.5, -1, 0, 1], [0.5] * 4 + [1.5] * 3),
         ("square", [-1, 0, 1, 2, -1, 0, 1], [0.5] * 4 + [1.5] * 3),
         (
-            "hex", [-0.25, 0.75, -1.75, -0.75, 0.25, 1.25, -0.25],
+            "hex",
+            [-0.25, 0.75, -1.75, -0.75, 0.25, 1.25, -0.25],
             [np.sqrt(3) / 4] * 2 + [3 * np.sqrt(3) / 4] * 4 + [5 * np.sqrt(3) / 4],
         ),
     ],
 )
-def test_grid_offsets_and_midpoints_match_r_ggbeeswarm(method, expected_offsets, expected_y):
+def test_grid_offsets_and_midpoints_match_r_ggbeeswarm(
+    method, expected_offsets, expected_y
+):
+    """Compare grid offsets and midpoints with ggbeeswarm results."""
     # ggbeeswarm 0.7.3 offset_beeswarm with explicitly supplied expanded limits.
     values = np.array([0, 0.5, 1, 1, 1.1, 1.7, 2])
-    rows, midpoints = _grid_rows(values, method=method, y_size=1, cex=1, data_range=(0, 2))
+    rows, midpoints = _grid_rows(
+        values, method=method, y_size=1, cex=1, data_range=(0, 2)
+    )
     np.testing.assert_allclose(midpoints, expected_y)
     np.testing.assert_allclose(
         beeswarm(values, method=method, x_size=1, y_size=1, data_range=(0, 2)),
@@ -93,8 +103,11 @@ def test_grid_offsets_and_midpoints_match_r_ggbeeswarm(method, expected_offsets,
 
 
 def test_grid_bins_are_right_closed_and_keep_missing_values():
+    """Check grid bin boundaries and propagation of missing values."""
     values = np.array([0, 1, np.nextafter(1, np.inf), 2, np.nan])
-    rows, midpoints = _grid_rows(values, method="square", y_size=1, cex=1, data_range=(0, 2))
+    rows, midpoints = _grid_rows(
+        values, method="square", y_size=1, cex=1, data_range=(0, 2)
+    )
     np.testing.assert_equal(rows, [1, 1, 2, 2, np.nan])
     np.testing.assert_equal(midpoints, [0.5, 0.5, 1.5, 1.5, np.nan])
 

@@ -87,6 +87,7 @@ def test_grid_geom_coordinates_match_upstream(
     preserve_data_axis: bool,
     orientation: str,
 ) -> None:
+    """Compare grid coordinates with ggbeeswarm across configuration options."""
     values = [0.0, 0.1, 0.2, 0.2, 0.9, 1.0, 0.17, 0.21, 0.21, 0.53, 0.98]
     categories = [1] * 6 + [2] * 5
     data = pd.DataFrame(
@@ -136,6 +137,7 @@ def test_grid_geom_coordinates_match_upstream(
 def test_grid_geom_report_datasets_match_upstream(
     r_ggbeeswarm: Any, method: str, dataset: str
 ) -> None:
+    """Compare grid coordinates with ggbeeswarm on example datasets."""
     if dataset == "penguins":
         data = (
             penguins[["species", "bill_length_mm"]]
@@ -187,6 +189,7 @@ def test_grid_geom_report_datasets_match_upstream(
 def test_grid_geom_dodging_and_corral_match_upstream(
     r_ggbeeswarm: Any, method: str, constant: bool
 ) -> None:
+    """Compare dodged and corralled grid coordinates with ggbeeswarm."""
     values = [2.0] * 6 if constant else [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]
     data = pd.DataFrame(
         {"value": values, "group_id": [1, 2, 1, 2, 1, 2], "id": range(6)}
@@ -223,6 +226,7 @@ def test_grid_geom_dodging_and_corral_match_upstream(
 
 
 def test_grid_geom_uses_layer_range_for_facet_panels(r_ggbeeswarm: Any) -> None:
+    """Compare grid ranges across facet panels with ggbeeswarm."""
     data = pd.DataFrame(
         {"value": [0, 1, 0.1, 0.1, 0.11, 0.11], "panel": [1, 1, 2, 2, 2, 2]}
     )

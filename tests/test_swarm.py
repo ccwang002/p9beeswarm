@@ -36,9 +36,7 @@ def test_quasirandom_delegates_density_distribution_to_vipor():
     values = np.array([-2, -1.5, -1, -0.2, 0, 0.1, 0.2, 1, 2, 3, 4])
     for method in ("quasirandom", "maxout", "minout", "smiley", "frowney", "tukey"):
         expected = offsetSingleGroup(values, method=method, adjust=0.5) * 0.4
-        actual = quasirandom(
-            values, method=method, bandwidth=0.5, random_state=123
-        )
+        actual = quasirandom(values, method=method, bandwidth=0.5, random_state=123)
         np.testing.assert_allclose(actual, expected)
 
 

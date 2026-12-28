@@ -41,8 +41,12 @@ def test_determine_pos_matches_upstream_layout_rules():
     rows = np.array([1, 1, 1, 2, 2, 2])
     np.testing.assert_allclose(determine_pos(rows, "center", 0), [-1, 0, 1, -1, 0, 1])
     np.testing.assert_allclose(determine_pos(rows, "square", 0), [-1, 0, 1, -1, 0, 1])
-    np.testing.assert_allclose(determine_pos(rows, "hex", 0), [-1.25, -0.25, 0.75, -0.75, 0.25, 1.25])
-    np.testing.assert_allclose(determine_pos(rows, "square", -1), [-2, -1, 0, -2, -1, 0])
+    np.testing.assert_allclose(
+        determine_pos(rows, "hex", 0), [-1.25, -0.25, 0.75, -0.75, 0.25, 1.25]
+    )
+    np.testing.assert_allclose(
+        determine_pos(rows, "square", -1), [-2, -1, 0, -2, -1, 0]
+    )
     np.testing.assert_allclose(determine_pos(rows, "hex", 1), [0, 1, 2, 0.5, 1.5, 2.5])
 
 
@@ -56,7 +60,9 @@ def test_positions_share_orientation_and_preserve_missing_values():
     assert result["x"].dropna().shape == (len(data) - 1,)
 
     horizontal = position_beeswarm(orientation="y").compute_panel(
-        data.fillna({"y": 0.1}), None, position_beeswarm(orientation="y").setup_params(data)
+        data.fillna({"y": 0.1}),
+        None,
+        position_beeswarm(orientation="y").setup_params(data),
     )
     assert np.allclose(horizontal["y"], data.fillna({"y": 0.1})["y"])
 
@@ -96,18 +102,22 @@ def test_beeswarm_default_uses_panel_scale_sizes_for_documented_iris_example() -
 
     expected = np.empty(len(iris))
     for center, (_, group) in enumerate(iris.groupby("Species", sort=True), start=1):
-        expected[group.index] = center + swarmx(
-            0,
-            group["Sepal.Length"],
-            x_size=get_range(plot.layout.panel_params[0].x.scale) / 100,
-            y_size=get_range(plot.layout.panel_params[0].y.scale) / 100,
-        ).x
+        expected[group.index] = (
+            center
+            + swarmx(
+                0,
+                group["Sepal.Length"],
+                x_size=get_range(plot.layout.panel_params[0].x.scale) / 100,
+                y_size=get_range(plot.layout.panel_params[0].y.scale) / 100,
+            ).x
+        )
 
     assert plot.layers[0].position.params["method"] == "swarm"
     np.testing.assert_allclose(result["x"], expected)
 
 
 def test_grid_methods_use_shared_data_range_and_preserve_axis_option():
+    """Check shared grid ranges and preservation of the data axis."""
     data = pd.DataFrame({"x": [1, 1, 2, 2], "y": [0.0, 1.0, 0.1, 0.1]})
     default = position_beeswarm(method="center", width=1, cex=10, orientation="x")
     snapped = default.compute_panel(data, None, default.setup_params(data))
@@ -128,9 +138,10 @@ def test_quasirandom_forwards_vipor_parameters_and_varwidth():
     )
     data = pd.DataFrame({"x": 1, "y": values})
     actual = position.compute_panel(data, None, position.setup_params(data))
-    expected = offsetSingleGroup(
-        values, maxLength=8, method="tukey", nbins=32, adjust=0.5
-    ) * 0.4
+    expected = (
+        offsetSingleGroup(values, maxLength=8, method="tukey", nbins=32, adjust=0.5)
+        * 0.4
+    )
     np.testing.assert_allclose(actual["x"].to_numpy() - 1, expected)
 
 

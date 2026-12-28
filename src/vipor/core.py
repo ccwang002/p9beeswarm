@@ -85,8 +85,10 @@ def offsetSingleGroup(
     if method not in methods:
         raise ValueError(f"Unrecognized method in offsetSingleGroup: {method}")
     if nbins is None:
-        nbins = 2**10 if method in {"quasirandom", "pseudorandom"} else max(
-            2, int(np.ceil(values.size / 5))
+        nbins = (
+            2**10
+            if method in {"quasirandom", "pseudorandom"}
+            else max(2, int(np.ceil(values.size / 5)))
         )
     if nbins < 1:
         raise ValueError("nbins must be positive")
@@ -114,12 +116,15 @@ def offsetSingleGroup(
                 values[members], frowney=method == "minout"
             )
     else:
-        offset = tukeyTexture(
-            values,
-            jitter=True,
-            thin=method == "tukey",
-            random_state=random_state,
-        ) / 100.0
+        offset = (
+            tukeyTexture(
+                values,
+                jitter=True,
+                thin=method == "tukey",
+                random_state=random_state,
+            )
+            / 100.0
+        )
 
     point_density = (
         np.ones(values.size)
@@ -129,7 +134,9 @@ def offsetSingleGroup(
     return (offset - 0.5) * 2 * point_density * subgroup_width
 
 
-def _density(values: FloatArray, nbins: int, adjust: float) -> tuple[FloatArray, FloatArray]:
+def _density(
+    values: FloatArray, nbins: int, adjust: float
+) -> tuple[FloatArray, FloatArray]:
     """Return R ``stats::density(..., kernel='gaussian')``-compatible KDE."""
     if adjust <= 0:
         raise ValueError("adjust must be positive")
@@ -165,9 +172,7 @@ def _density(values: FloatArray, nbins: int, adjust: float) -> tuple[FloatArray,
     kernel = np.exp(-0.5 * (lags / bandwidth) ** 2) / (bandwidth * sqrt(2 * pi))
     density_grid = np.maximum(
         0,
-        np.fft.ifft(np.fft.fft(mass) * np.conj(np.fft.fft(kernel))).real[
-            :grid_size
-        ],
+        np.fft.ifft(np.fft.fft(mass) * np.conj(np.fft.fft(kernel))).real[:grid_size],
     )
 
     grid = np.linspace(internal_lower, internal_upper, grid_size)
@@ -186,9 +191,12 @@ def topBottomDistribute(
     values = _as_float_array(x)
     if values.size == 1:
         return np.array([0.5]) if prop else np.array([1.0])
-    ranked = np.argsort(
-        np.argsort(values if not frowney else -values, kind="stable"), kind="stable"
-    ) + 1
+    ranked = (
+        np.argsort(
+            np.argsort(values if not frowney else -values, kind="stable"), kind="stable"
+        )
+        + 1
+    )
     ranked[ranked % 2 == 1] *= -1
     order = np.argsort(np.argsort(ranked, kind="stable"), kind="stable") + 1
     if prop:
@@ -252,7 +260,7 @@ def digits2number(
     if not is_scalar and values.size and np.any(values >= base):
         raise ValueError("digit >= base in digits2number")
     result = float(np.sum(values * base ** np.arange(values.size)))
-    return result / base ** values.size if fractional else result
+    return result / base**values.size if fractional else result
 
 
 def permute(vals: Sequence[T]) -> list[tuple[T, ...]] | None:  # noqa: UP047
@@ -284,7 +292,10 @@ def tukeyPermutes(n: int = 5, limit: int = 2) -> list[tuple[int, ...]]:
 
 
 def generatePermuteString(
-    nReps: int = 20, n: int = 5, *, random_state: int | np.random.Generator | None = None
+    nReps: int = 20,
+    n: int = 5,
+    *,
+    random_state: int | np.random.Generator | None = None,
 ) -> NDArray[np.int_]:
     """Generate a random concatenation of Tukey-valid permutations."""
     if nReps < 0 or n < 1:
@@ -304,7 +315,11 @@ def generatePermuteString(
         else:
             increasing = previous[-1] > previous[-2]
             allowed = (
-                [item for value in range(1, previous[-1]) for item in by_first.get(value, [])]
+                [
+                    item
+                    for value in range(1, previous[-1])
+                    for item in by_first.get(value, [])
+                ]
                 if increasing
                 else [
                     item
@@ -312,7 +327,9 @@ def generatePermuteString(
                     for item in by_first.get(value, [])
                 ]
             )
-            candidate = allowed[int(rng.integers(len(allowed)))] if allowed else valid[0]
+            candidate = (
+                allowed[int(rng.integers(len(allowed)))] if allowed else valid[0]
+            )
         selected.extend(candidate)
         previous = candidate
     return np.asarray(selected, dtype=int)

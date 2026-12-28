@@ -74,7 +74,9 @@ def _assert_matches_swarmx(
     )
 
 
-def test_readme_iris_beeswarm_default_and_one_sided(r_beeswarm: tuple[Any, Any]) -> None:
+def test_readme_iris_beeswarm_default_and_one_sided(
+    r_beeswarm: tuple[Any, Any],
+) -> None:
     """Compare default and one-sided Iris swarms with R coordinates."""
     from sklearn.datasets import load_iris
 
@@ -107,12 +109,13 @@ def test_readme_beeswarm_swarm_methods(
 
 
 @pytest.mark.parametrize("priority", ["ascending", "descending", "density"])
-def test_readme_beeswarm_priorities(
-    r_beeswarm: tuple[Any, Any], priority: str
-) -> None:
+def test_readme_beeswarm_priorities(r_beeswarm: tuple[Any, Any], priority: str) -> None:
     """Compare swarm coordinates across placement priorities with R."""
     rng = np.random.default_rng(12345)
     values = np.concatenate(
-        [rng.normal(location, 1, size) for location, size in zip((1, 2, 3), (20, 40, 80))]
+        [
+            rng.normal(location, 1, size)
+            for location, size in zip((1, 2, 3), (20, 40, 80))
+        ]
     )
     _assert_matches_swarmx(r_beeswarm, values, cex=2, priority=priority)
